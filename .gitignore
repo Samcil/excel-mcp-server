@@ -1,14 +1,17 @@
-/node_modules
-/dist
-/memory-bank
-# Added by goreleaser init:
-dist/
-# RooFlow
-.roo
-.roomodes
-.clinerules-default
-# repomix
-repomix-output.xml
-# Claude Code
+# Build output
+/bin/
+/dist/
+/office-mcp
+*.exe
+*.exe~
+*.test
+*.out
+*.prof
+
+# Logs and scratch
+*.log
+/logs/
+
+# Local tool state
 CLAUDE.local.md
 .claude/settings.local.json

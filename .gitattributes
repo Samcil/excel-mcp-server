@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.go text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.xlsx binary
+*.xlsm binary
+*.xlsb binary
+*.pptx binary
+*.png binary

@@ -206,7 +206,7 @@ This document presents JsonSchema definitions for exchanging Excel styles throug
 
 1. **Required Fields**: Only Border's `type` field is required; all others are optional
 2. **Color Format**: Hexadecimal color codes (#RRGGBB format)
-3. **Numeric Limits**: 
+3. **Numeric Limits**:
    - `decimalPlaces`: Range 0-30
    - `border.style`: String identifiers (none, continuous, dash, etc.)
    - `fill.pattern`: String identifiers (none, solid, mediumGray, etc.)
