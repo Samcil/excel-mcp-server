@@ -11,8 +11,8 @@ import (
 
 func TestContrastHealingAndMonogramSynthesis(t *testing.T) {
 	bk := Preset("cobalt")
-	if bk.Monogram != "TF" {
-		t.Fatalf("expected monogram TF, got %q", bk.Monogram)
+	if bk.Monogram != "CE" {
+		t.Fatalf("expected monogram CE, got %q", bk.Monogram)
 	}
 	for _, c := range bk.Contrast {
 		if c.Grade == "FAIL" {
