@@ -12,10 +12,14 @@ import (
 
 // Register adds every editing tool to s.
 func Register(s *server.MCPServer, env *tool.Env) {
+	tool.Add(s, env, createSpec)
 	tool.Add(s, env, writeSpec)
 	tool.Add(s, env, replaceSpec)
 	tool.Add(s, env, formatSpec)
 	tool.Add(s, env, sheetSpec)
 	tool.Add(s, env, nameSpec)
 	tool.Add(s, env, tableSpec)
+	tool.Add(s, env, featureSpec)
+	tool.Add(s, env, polishSpec)
+	tool.Add(s, env, analyzeSpec)
 }

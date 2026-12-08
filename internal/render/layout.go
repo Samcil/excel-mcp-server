@@ -26,8 +26,9 @@ type LayoutOptions struct {
 	// Title is drawn above the map, e.g. "Data!A1:BC7160".
 	Title string
 	// MaxPixels bounds the longer side of the image; default 2000.
-	MaxPixels int
-	Regions   []Region
+	MaxPixels  int
+	Regions    []Region
+	Classifier *Classifier
 }
 
 // LayoutResult is the picture and the facts a caption needs.
@@ -115,7 +116,7 @@ func Layout(g *excel.Grid, app *excel.Appearance, opt LayoutOptions) *LayoutResu
 	classes := make([]Class, len(g.Cells))
 	res := &LayoutResult{}
 	for i := range g.Cells {
-		k := Classify(&g.Cells[i])
+		k := opt.Classifier.Classify(&g.Cells[i])
 		classes[i] = k
 		res.Counts[k]++
 	}

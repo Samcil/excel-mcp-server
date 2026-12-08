@@ -279,8 +279,11 @@ func TestFind(t *testing.T) {
 
 func TestRenderWithoutPowerPoint(t *testing.T) {
 	c := newClient(t, store.Options{})
-	res := call(t, c, "pptx_render", map[string]any{"path": fixture(t)})
-	if !res.IsError || !strings.Contains(text(res), "needs Microsoft PowerPoint") {
-		t.Errorf("got %q", text(res))
+	res := call(t, c, "pptx_render", map[string]any{"path": fixture(t), "slides": []int{1, 2}, "width": 640})
+	if res.IsError {
+		t.Fatalf("expected headless pure-Go render to succeed, got %q", text(res))
+	}
+	if imgs := images(res); len(imgs) != 2 {
+		t.Fatalf("expected 2 rendered slide images, got %d", len(imgs))
 	}
 }

@@ -35,6 +35,7 @@ type styleArg struct {
 }
 
 type fontArg struct {
+	Family    *string `json:"family,omitempty" jsonschema:"Font family name, e.g. Aptos, Calibri, Segoe UI or Consolas"`
 	Bold      *bool   `json:"bold,omitempty" jsonschema:"Bold"`
 	Italic    *bool   `json:"italic,omitempty" jsonschema:"Italic"`
 	Underline *string `json:"underline,omitempty" jsonschema:"Underline style,enum=none,enum=single,enum=double,enum=singleAccounting,enum=doubleAccounting"`
@@ -93,7 +94,7 @@ func (s *styleArg) cellStyle(at string) (*excel.CellStyle, error) {
 		if f.Size != nil && (*f.Size < 1 || *f.Size > 409) {
 			return nil, fmt.Errorf("%s.font.size must be 1-409 points, not %d", at, *f.Size)
 		}
-		out.Font = &excel.FontStyle{Bold: f.Bold, Italic: f.Italic, Strike: f.Strike, Size: f.Size, Color: f.Color,
+		out.Font = &excel.FontStyle{Family: f.Family, Bold: f.Bold, Italic: f.Italic, Strike: f.Strike, Size: f.Size, Color: f.Color,
 			Underline: (*excel.FontUnderline)(f.Underline), VertAlign: (*excel.FontVertAlign)(f.VertAlign)}
 	}
 	if f := s.Fill; f != nil {

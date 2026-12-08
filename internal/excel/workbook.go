@@ -146,3 +146,61 @@ type SheetEditor interface {
 type TableResizer interface {
 	ResizeTable(ctx context.Context, name string, r Rect) error
 }
+
+// ValidationSpec describes a cell data validation rule to apply.
+type ValidationSpec struct {
+	Type     string   // list, whole, decimal, date, textLength, custom
+	Operator string   // between, notBetween, equal, notEqual, greaterThan, lessThan, greaterThanOrEqual, lessThanOrEqual
+	Values   []string // dropdown items for Type="list" (or formula1/formula2 otherwise)
+	Formula1 string
+	Formula2 string
+	Prompt   string
+	ErrorMsg string
+}
+
+// ChartSeriesSpec describes one data series in a new chart.
+type ChartSeriesSpec struct {
+	Name       string // optional series name or cell ref (e.g. "Projection!$B$1")
+	Categories string // optional category axis range (e.g. "Projection!$A$2:$A$11")
+	Values     string // required values range (e.g. "Projection!$B$2:$B$11")
+}
+
+// ChartSpec describes an embedded chart to add to a worksheet.
+type ChartSpec struct {
+	AnchorCell string // top-left cell where the chart sits (e.g. "I2")
+	Type       string // col, bar, line, area, pie, scatter
+	Title      string
+	Width      uint
+	Height     uint
+	Series     []ChartSeriesSpec
+}
+
+// ConditionalFormatSpec describes a conditional formatting rule to add.
+type ConditionalFormatSpec struct {
+	Kind      string   // color_scale, data_bar, highlight
+	Operator  string   // for highlight: greaterThan, lessThan, between, equal, errors, duplicates, top10
+	Formula1  string   // threshold value/formula
+	Formula2  string   // upper bound for between
+	Colors    []string // hex colors (#RRGGBB): 2 or 3 for color_scale, 1 for data_bar, fill color for highlight
+	FontColor string   // optional #RRGGBB font color for highlight
+	Bold      bool     // optional bold font for highlight
+}
+
+// FeatureEditor modifies sheet-level features: merges, comments, frozen panes,
+// data validation, conditional formatting, embedded charts, gridlines, print
+// fit, and auto-fit column widths.
+type FeatureEditor interface {
+	MergeCells(ctx context.Context, r Rect) error
+	UnmergeCells(ctx context.Context, r Rect) error
+	SetComment(ctx context.Context, col, row int, author, text string) error
+	DeleteComment(ctx context.Context, col, row int) error
+	SetFreezePanes(ctx context.Context, col, row int) error
+	SetValidation(ctx context.Context, r Rect, spec ValidationSpec) error
+	ClearValidation(ctx context.Context, r Rect) error
+	AddChart(ctx context.Context, spec ChartSpec) error
+	DeleteChart(ctx context.Context, anchorCell string) error
+	AddConditionalFormat(ctx context.Context, r Rect, spec ConditionalFormatSpec) error
+	SetGridLines(ctx context.Context, show bool) error
+	SetPrintFit(ctx context.Context, landscape bool, fitWidth, fitHeight int) error
+	AutoFitColumns(ctx context.Context, r Rect, minWidth, maxWidth float64) error
+}

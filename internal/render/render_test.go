@@ -56,6 +56,50 @@ func TestClassify(t *testing.T) {
 	}
 }
 
+func TestClassifierResolvesNamesTablesAndSelfSheet(t *testing.T) {
+	names := []excel.DefinedName{
+		{Name: "TaxRate", RefersTo: "Inputs!$B$5"},
+		{Name: "LocalParam", Scope: "Projection", RefersTo: "Projection!$A$1"},
+		{Name: "LocalParam", RefersTo: "Inputs!$B$2"}, // shadowed by sheet-scoped LocalParam
+		{Name: "NetRate", RefersTo: "=1-TaxRate"},     // transitive cross-sheet via TaxRate
+		{Name: "ExtCurve", RefersTo: "=[1]Rates!$A$1:$A$10"},
+		{Name: "OtherLocal", Scope: "OtherSheet", RefersTo: "Inputs!$C$1"}, // out of scope
+	}
+	sheets := []excel.SheetInfo{
+		{Name: "Inputs", Tables: []excel.Table{{Name: "Assumptions", Range: "A1:C7"}}},
+		{Name: "Projection", Tables: []excel.Table{{Name: "ProjTable", Range: "A1:G11"}}},
+	}
+	cl := NewClassifier("Projection", names, sheets)
+	cases := []struct {
+		name    string
+		formula string
+		want    Class
+	}{
+		{"plain same-sheet", "=B2*2", Formula},
+		{"explicit self-sheet qualifier", "=Projection!B2*2", Formula},
+		{"quoted self-sheet qualifier", "='Projection'!B2*2", Formula},
+		{"explicit other sheet", "=Inputs!$B$4*B2", CrossSheet},
+		{"cross-sheet via defined name", "=C2*TaxRate", CrossSheet},
+		{"case-insensitive defined name", "=C2*taxrate", CrossSheet},
+		{"sheet-scoped name shadows global", "=B2*LocalParam", Formula},
+		{"transitive defined name", "=C2*NetRate", CrossSheet},
+		{"external workbook via defined name", "=SUM(ExtCurve)", External},
+		{"external beats cross-sheet", "=TaxRate+SUM(ExtCurve)", External},
+		{"other-sheet table reference", "=SUM(Assumptions[Value])", CrossSheet},
+		{"same-sheet table reference", "=SUM(ProjTable[Revenue])", Formula},
+		{"out-of-scope name ignored", "=OtherLocal", Formula},
+		{"name inside string literal ignored", `="TaxRate"&A1`, Formula},
+		{"function with matching name ignored", "=TaxRate(A1)", Formula},
+		{"3D sheet span counts as cross-sheet", "=SUM(Projection:Summary!B2)", CrossSheet},
+	}
+	for _, tc := range cases {
+		cell := excel.Cell{Kind: excel.Number, Value: "1", Formula: tc.formula}
+		if got := cl.Classify(&cell); got != tc.want {
+			t.Errorf("%s (%q): got %v, want %v", tc.name, tc.formula, got, tc.want)
+		}
+	}
+}
+
 func TestAggregationRule(t *testing.T) {
 	block := func(kv ...int) Counts {
 		var c Counts

@@ -77,8 +77,8 @@ func TestToolContract(t *testing.T) {
 	}
 	for _, tl := range res.Tools {
 		t.Run(tl.Name, func(t *testing.T) {
-			if !strings.HasPrefix(tl.Name, "excel_") && !strings.HasPrefix(tl.Name, "pptx_") {
-				t.Errorf("name %q lacks the excel_/pptx_ prefix", tl.Name)
+			if !strings.HasPrefix(tl.Name, "excel_") && !strings.HasPrefix(tl.Name, "pptx_") && !strings.HasPrefix(tl.Name, "docx_") && !strings.HasPrefix(tl.Name, "office_") {
+				t.Errorf("name %q lacks the excel_/pptx_/docx_/office_ prefix", tl.Name)
 			}
 			if len(strings.TrimSpace(tl.Description)) < 40 {
 				t.Errorf("description too thin: %q", tl.Description)

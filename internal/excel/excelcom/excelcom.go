@@ -162,6 +162,10 @@ func (s *session) launch(ctx context.Context) error {
 func (s *session) create() error {
 	unk, err := ole.CreateInstance(excelCLSID(), ole.IID_IUnknown)
 	if err != nil {
+		var oe *ole.OleError
+		if errors.As(err, &oe) && oe.Code() == 0x80080005 {
+			return fmt.Errorf("start Excel: %w (CO_E_SERVER_EXEC_FAILURE: check for an elevation/session mismatch, an open Excel modal dialog, or Office COM registration; pure-Go calls with source=saved work without Excel)", err)
+		}
 		return fmt.Errorf("start Excel: %w", err)
 	}
 	defer unk.Release()

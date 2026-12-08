@@ -40,6 +40,21 @@ func (p *Presentation) ResolvePath() error {
 	return nil
 }
 
+// Document names a Word file.
+type Document struct {
+	Path string `json:"path" jsonschema:"Absolute path of the Word document (.docx), or the https:// URL of one in a SharePoint or OneDrive library synced to this computer"`
+}
+
+// ResolvePath replaces Path with the checked local path.
+func (d *Document) ResolvePath() error {
+	local, err := paths.Resolve(d.Path, ".docx")
+	if err != nil {
+		return err
+	}
+	d.Path = local
+	return nil
+}
+
 // Format selects Markdown (for reading) or JSON (for programs). The field is
 // not called Format: a promoted field named like its embedding struct is
 // hidden by reflect.VisibleFields, and the schema generator would drop it.

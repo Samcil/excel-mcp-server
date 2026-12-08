@@ -177,6 +177,10 @@ func (a *App) ensure() error {
 	}
 	unk, err := oleutil.CreateObject(progID)
 	if err != nil {
+		var oe *ole.OleError
+		if errors.As(err, &oe) && oe.Code() == 0x80080005 {
+			return fmt.Errorf("could not start PowerPoint: %w (CO_E_SERVER_EXEC_FAILURE: check for an elevation/session mismatch, an open PowerPoint modal dialog, or Office COM registration; pptx_inspect/read/find work without PowerPoint)", err)
+		}
 		return fmt.Errorf("could not start PowerPoint: %w", err)
 	}
 	app, err := unk.QueryInterface(ole.IID_IDispatch)

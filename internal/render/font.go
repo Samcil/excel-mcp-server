@@ -2,6 +2,9 @@ package render
 
 import (
 	"math"
+	"os"
+	"path/filepath"
+	"runtime"
 	"sync"
 
 	"golang.org/x/image/font"
@@ -13,7 +16,7 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// variant selects one of the embedded Go fonts.
+// variant selects one of the 4 standard style weights.
 type variant uint8
 
 const (
@@ -39,12 +42,56 @@ var (
 	parsed    [4]*opentype.Font
 )
 
-// typefaces parses the embedded Go fonts once. A parsed font is immutable and
-// safe to share; the faces made from it are not, so each render has its own.
+// loadSystemTTF tries candidate TTF files in Windows/macOS/Linux system font
+// directories so currency glyphs like GH₵ (U+20B5), arrows, and typographic
+// punctuation render crisply instead of falling back to '?'.
+func loadSystemTTF(candidates ...string) *opentype.Font {
+	var dirs []string
+	if runtime.GOOS == "windows" {
+		winDir := os.Getenv("WINDIR")
+		if winDir == "" {
+			winDir = `C:\Windows`
+		}
+		dirs = append(dirs, filepath.Join(winDir, "Fonts"))
+		if local := os.Getenv("LOCALAPPDATA"); local != "" {
+			dirs = append(dirs, filepath.Join(local, "Microsoft", "Windows", "Fonts"))
+		}
+	} else if runtime.GOOS == "darwin" {
+		dirs = append(dirs, "/System/Library/Fonts/Supplemental", "/Library/Fonts")
+	} else {
+		dirs = append(dirs, "/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/TTF")
+	}
+	for _, d := range dirs {
+		for _, name := range candidates {
+			raw, err := os.ReadFile(filepath.Join(d, name))
+			if err != nil {
+				continue
+			}
+			if f, err := opentype.Parse(raw); err == nil {
+				return f
+			}
+		}
+	}
+	return nil
+}
+
+// typefaces parses crisp system sans-serif fonts (Segoe UI / Calibri / DejaVu)
+// once, falling back cleanly to the embedded Go fonts if unavailable.
 func typefaces() [4]*opentype.Font {
 	parseOnce.Do(func() {
-		for i, ttf := range [4][]byte{goregular.TTF, gobold.TTF, goitalic.TTF, gobolditalic.TTF} {
-			f, err := opentype.Parse(ttf)
+		sysFiles := [4][]string{
+			{"segoeui.ttf", "calibri.ttf", "arial.ttf", "DejaVuSans.ttf"},
+			{"segoeuib.ttf", "calibrib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"},
+			{"segoeuii.ttf", "calibrii.ttf", "ariali.ttf", "DejaVuSans-Oblique.ttf"},
+			{"segoeuiz.ttf", "calibriz.ttf", "arialbi.ttf", "DejaVuSans-BoldOblique.ttf"},
+		}
+		goFallbacks := [4][]byte{goregular.TTF, gobold.TTF, goitalic.TTF, gobolditalic.TTF}
+		for i := 0; i < 4; i++ {
+			if sf := loadSystemTTF(sysFiles[i]...); sf != nil {
+				parsed[i] = sf
+				continue
+			}
+			f, err := opentype.Parse(goFallbacks[i])
 			if err != nil {
 				panic("render: embedded Go font does not parse: " + err.Error())
 			}

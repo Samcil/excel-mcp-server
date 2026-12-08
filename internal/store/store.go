@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"office-mcp/internal/excel"
 	"office-mcp/internal/excel/xlsx"
@@ -94,6 +95,9 @@ type Store struct {
 	// run one after the other instead of the second save silently undoing
 	// the first.
 	edits sync.Map // key(path) -> *sync.Mutex
+	// comUnavailable latches when Excel COM cannot launch in this session
+	// (CO_E_SERVER_EXEC_FAILURE), avoiding a 30 s retry on every .xlsx recalc.
+	comUnavailable atomic.Bool
 }
 
 // New returns a Store.
@@ -109,6 +113,27 @@ func (s *Store) Close() { s.cache.closeAll() }
 
 // HasExcel reports whether a real Excel can be driven.
 func (s *Store) HasExcel() bool { return s.excel != nil }
+
+// Evict drops any cached copy of path (for external or format-specific writes).
+func (s *Store) Evict(path string) { s.cache.evict(path) }
+
+// CreateWorkbook writes a new .xlsx workbook at path with the given sheet names.
+// It refuses to overwrite an existing file unless overwrite is true.
+func (s *Store) CreateWorkbook(ctx context.Context, path string, sheets []string, overwrite bool) error {
+	if format(path) != formatXLSX {
+		return fmt.Errorf("can only create .xlsx or .xlsm workbooks, not %s", filepath.Base(path))
+	}
+	mu, _ := s.edits.LoadOrStore(key(path), &sync.Mutex{})
+	mu.(*sync.Mutex).Lock()
+	defer mu.(*sync.Mutex).Unlock()
+	defer s.cache.evict(path)
+
+	if !overwrite && Exists(path) {
+		return fmt.Errorf("%s already exists; pass overwrite=true to replace it", path)
+	}
+	s.cache.evict(path)
+	return xlsx.Create(path, sheets)
+}
 
 // ReadWorkbook runs fn on the workbook at path as seen through src.
 func (s *Store) ReadWorkbook(ctx context.Context, path string, src Source, fn func(excel.Workbook) error) error {
@@ -129,14 +154,28 @@ func (s *Store) ReadWorkbook(ctx context.Context, path string, src Source, fn fu
 		}
 		return s.ReadWorkbook(ctx, path, Saved, fn)
 	case Recalc:
-		if s.excel == nil {
-			return fmt.Errorf("recalculating needs Microsoft Excel, which is not available here: %w", excel.ErrUnsupported)
+		if s.excel != nil && !s.comUnavailable.Load() {
+			wb, closeFn, err := s.excel.Open(ctx, path, Recalculate)
+			if err == nil {
+				defer closeFn()
+				return fn(wb)
+			}
+			if strings.Contains(err.Error(), "CO_E_SERVER_EXEC_FAILURE") || strings.Contains(err.Error(), "Server execution failed") {
+				s.comUnavailable.Store(true)
+			}
+			if format(path) != formatXLSX {
+				return err
+			}
+			// Excel COM failed on an .xlsx/.xlsm file; fall back to pure-Go evaluation.
 		}
-		wb, closeFn, err := s.excel.Open(ctx, path, Recalculate)
+		if format(path) != formatXLSX {
+			return fmt.Errorf("recalculating %s needs Microsoft Excel, which is not available here: %w", filepath.Base(path), excel.ErrUnsupported)
+		}
+		wb, err := xlsx.OpenRecalc(path)
 		if err != nil {
 			return err
 		}
-		defer closeFn()
+		defer wb.Close()
 		return fn(wb)
 	case Saved:
 		return s.cache.with(ctx, path, func() (any, func(), error) { return s.openSaved(ctx, path) },

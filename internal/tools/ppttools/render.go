@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"office-mcp/internal/excel"
 	"office-mcp/internal/pptx"
 	"office-mcp/internal/tool"
 )
@@ -32,16 +31,13 @@ var renderSpec = tool.Spec[renderArgs]{
 	Name:   "pptx_render",
 	Title:  "Render slides to images",
 	Effect: tool.Reads,
-	Description: `Render slides to PNG images exactly as PowerPoint draws them: layout, colours, pictures, diagrams and charts. Use it when the look matters or pptx_read cannot show the content (SmartArt, embedded objects, image-heavy slides).
+	Description: `Render slides to PNG images showing layout, colours, typography, pictures, tables, and native charts. Uses PowerPoint when available and automatically falls back to the pure-Go headless OOXML slide renderer when running without PowerPoint.
 
-Slides are numbered from 1; omit slides for the whole deck, up to 20 images per call. Needs Microsoft PowerPoint on Windows; the file is opened read-only in a hidden PowerPoint and the clipboard is never used.`,
+Slides are numbered from 1; omit slides for the whole deck, up to 20 images per call.`,
 	Run: runRender,
 }
 
 func runRender(ctx context.Context, env *tool.Env, a *renderArgs) (*tool.Result, error) {
-	if !env.Store.HasPowerPoint() {
-		return nil, fmt.Errorf("pptx_render needs Microsoft PowerPoint, which is not available here; pptx_read gives the text and data: %w", excel.ErrUnsupported)
-	}
 	slides := a.SlideSelection.Slides
 	var rest []int
 	if len(slides) == 0 {

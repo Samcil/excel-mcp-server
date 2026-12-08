@@ -340,13 +340,13 @@ func TestToolSchemas(t *testing.T) {
 	h := newHarness(t)
 	reply := h.srv.HandleMessage(ctx, []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
 	b, _ := json.Marshal(reply)
-	for _, name := range []string{"excel_write", "excel_replace", "excel_format", "excel_sheet", "excel_name", "excel_table"} {
+	for _, name := range []string{"excel_create", "excel_write", "excel_replace", "excel_format", "excel_sheet", "excel_name", "excel_table", "excel_feature"} {
 		if !strings.Contains(string(b), `"name":"`+name+`"`) {
 			t.Errorf("%s not listed", name)
 		}
 	}
-	if strings.Count(string(b), "Sheet name. Not needed when range is sheet-qualified") != 5 {
-		t.Errorf("shared sheet argument should appear in write, replace, format, sheet, table")
+	if strings.Count(string(b), "Sheet name. Not needed when range is sheet-qualified") != 6 {
+		t.Errorf("shared sheet argument should appear in write, replace, format, sheet, table, feature")
 	}
 	if !strings.Contains(string(b), "e.g. 0.00%, #,##0, yyyy-mm-dd or General") {
 		t.Errorf("a comma in a description was split")

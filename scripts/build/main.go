@@ -44,8 +44,14 @@ func run() error {
 			return fmt.Errorf("cannot move the current build aside (is an MCP client still running it?): %w", err)
 		}
 	}
+	// Keep symbol/DWARF tables intact on Windows: stripping Go PE binaries with
+	// `-s -w` is a well-known trigger for AV/CyberCapture heuristic false positives.
+	ldflags := "-s -w -X main.version=" + version
+	if runtime.GOOS == "windows" {
+		ldflags = "-X main.version=" + version
+	}
 	cmd := exec.Command("go", "build", "-trimpath",
-		"-ldflags", "-s -w -X main.version="+version,
+		"-ldflags", ldflags,
 		"-o", out, "./cmd/office-mcp")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {

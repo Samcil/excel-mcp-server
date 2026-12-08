@@ -55,6 +55,11 @@ type Workbook struct {
 	// formulasWritten asks Excel to recalculate on opening: formulas this
 	// backend writes carry no value, or a stale one.
 	formulasWritten bool
+	// cacheValues injects pure-Go evaluated <v> caches into the saved zip when
+	// requested (e.g. by excel_polish or excel_feature op=recalc).
+	cacheValues bool
+	// recalc evaluates formulas in pure Go via excelize's formula engine.
+	recalc bool
 
 	memoMu sync.Mutex
 	memo   map[string]*memoEntry
@@ -85,11 +90,27 @@ func Open(path string) (*Workbook, error) {
 	return &Workbook{pkg: pkg}, nil
 }
 
+// OpenRecalc opens path for read-only evaluation using excelize's pure-Go
+// formula engine when Microsoft Excel is unavailable.
+func OpenRecalc(path string) (*Workbook, error) {
+	wb, err := Open(path)
+	if err != nil {
+		return nil, err
+	}
+	wb.recalc = true
+	return wb, nil
+}
+
 // FromPackage wraps an already-read package.
 func FromPackage(pkg *ooxml.Package) *Workbook { return &Workbook{pkg: pkg} }
 
-func (w *Workbook) Path() string    { return w.pkg.Path() }
-func (w *Workbook) Backend() string { return "xlsx" }
+func (w *Workbook) Path() string { return w.pkg.Path() }
+func (w *Workbook) Backend() string {
+	if w.recalc {
+		return "xlsx (recalc)"
+	}
+	return "xlsx"
+}
 
 // Size is the size of the file the workbook was read from.
 func (w *Workbook) Size() int { return w.pkg.Size() }
@@ -721,19 +742,42 @@ func (w *Workbook) recalculateOnOpen() error {
 	return w.file.SetCalcProps(&excelize.CalcPropsOptions{FullCalcOnLoad: &on})
 }
 
-// write serialises the workbook to out, with any sheet renames applied to
-// the parts excelize leaves alone.
+// RecalculateCache marks the workbook so Save injects pure-Go evaluated
+// cached formula values (<v>) into the saved .xlsx XML.
+func (w *Workbook) RecalculateCache() error {
+	if _, err := w.edit(""); err != nil {
+		return err
+	}
+	w.cacheValues = true
+	return nil
+}
+
+// write serialises the workbook to out, with any sheet renames and (when
+// requested) computed cached formula values applied.
 func (w *Workbook) write(out io.Writer) error {
-	if len(w.renames) == 0 {
+	var cached map[string]map[string]cachedCellVal
+	if w.cacheValues {
+		cached = computeCachedValues(w.file)
+	}
+	if len(w.renames) == 0 && len(cached) == 0 {
 		return w.file.Write(out)
 	}
 	buf, err := w.file.WriteToBuffer()
 	if err != nil {
 		return err
 	}
-	data, err := applyRenames(buf.Bytes(), w.renames)
-	if err != nil {
-		return err
+	data := buf.Bytes()
+	if len(w.renames) > 0 {
+		data, err = applyRenames(data, w.renames)
+		if err != nil {
+			return err
+		}
+	}
+	if len(cached) > 0 {
+		data, err = injectCachedValues(data, cached)
+		if err != nil {
+			return err
+		}
 	}
 	_, err = out.Write(data)
 	return err

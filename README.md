@@ -3,14 +3,15 @@
 # office-mcp
 
 An [MCP](https://modelcontextprotocol.io) server that lets an AI assistant
-**understand, read, change and port Excel workbooks and PowerPoint decks**:
+**understand, read, change, diff and port Excel workbooks, PowerPoint decks and Word documents**:
 map a 25 MB calibration model in a second, see a sheet's structure as a
 picture, read exact stored values, make safe edits, and export a porting spec
 for rewriting the model in R or Python.
 
-It is one Go binary speaking MCP over stdio. `.xlsx`/`.xlsm`/`.pptx` are read
-directly from the file, on any OS, with no Office installed. On Windows with
-Office, it also drives Excel and PowerPoint for `.xlsb`, live sessions,
+It is one Go binary speaking MCP over stdio. `.xlsx`/`.xlsm`/`.pptx`/`.docx`
+are read and edited directly in pure Go on any OS, with no Office installed
+(including pure-Go formula recalculation fallback). On Windows with Office, it
+also drives Excel and PowerPoint for `.xlsb`, live sessions, full Excel
 recalculation and pixel-exact pictures.
 
 ## Contents
@@ -51,22 +52,25 @@ or with any MCP client:
 
 ## How to think about it
 
-There are fifteen tools, and they are **orthogonal**: each does one kind of
+There are twenty-eight tools, and they are **orthogonal**: each does one kind of
 thing, and what it acts on is an argument. Every tool takes `path` — an
 absolute path or the `https://` link of a SharePoint/OneDrive file synced to
 this computer — and the Excel tools share `sheet` and `range`, where `range` is
 an A1 range (`B2:F40`), a sheet-qualified range (`Data!B2:F40`) or a defined
 name (`alpha`).
 
-| Want to… | Excel | PowerPoint |
-| --- | --- | --- |
-| get oriented | `excel_inspect` | `pptx_inspect` |
-| read content | `excel_read` | `pptx_read` |
-| search | `excel_find` | `pptx_find` |
-| see it | `excel_render` | `pptx_render` |
-| move it elsewhere | `excel_export` | — |
-| change cells | `excel_write`, `excel_replace`, `excel_format` | — |
-| change structure | `excel_sheet`, `excel_name`, `excel_table` | — |
+| Want to… | Excel | PowerPoint | Word |
+| --- | --- | --- | --- |
+| get oriented | `excel_inspect` | `pptx_inspect` | `docx_inspect` |
+| read content | `excel_read` | `pptx_read` | `docx_read` |
+| search / trace | `excel_find` | `pptx_find` | `docx_find` |
+| see it | `excel_render` | `pptx_render` (pure-Go fallback) | `docx_render` (pure-Go) |
+| compare revisions | `excel_diff` | — | — |
+| move it elsewhere | `excel_export` | — | — |
+| create / edit content | `excel_create`, `excel_write`, `excel_replace`, `excel_format` | `pptx_write` | `docx_write` |
+| polish & analyze | `excel_polish`, `excel_analyze` | `pptx_write` | `docx_write` |
+| change structure / features | `excel_sheet`, `excel_name`, `excel_table`, `excel_feature` | `pptx_write` | `docx_write` |
+| brand & company templates | `office_brand`, `office_template` (across `.xlsx`, `.pptx`, `.docx`, `.css`, `.zip`) | `office_brand`, `office_template` | `office_brand`, `office_template` |
 
 The natural order on an unfamiliar workbook is **inspect → render → read**:
 `excel_inspect` tells you what each sheet is and suggests the next calls with
@@ -94,11 +98,16 @@ Cells as a TSV grid with row numbers. `show`: `all` (formula → value, default)
 `values`, `formulas`, `display` (as formatted in Excel). Large ranges come a
 page at a time; the reply names the next range.
 
-**`excel_find`** — `path*`, `query`, `what`, `in`, `regex`, `sheet`, `maxResults`, `format`
+**`excel_find`** — `path*`, `query`, `what`, `depth`, `in`, `regex`, `sheet`, `maxResults`, `format`
 `what=text` finds text or a regex in formulas and/or values;
 `what=errors` finds error values and `#REF!`; `what=references` finds the
-formulas that read a name, sheet or range — through ranges, names, tables and
-3-D references, not by substring.
+formulas that read a name, sheet or range (with `depth > 1` for multi-hop
+downstream impact); `what=precedents` traces upstream formulas, inputs and
+root-cause errors up to `depth` hops.
+
+**`excel_diff`** — `path*`, `other*`, `sheet`, `tolerance`, `maxChanges`, `format`
+Compares two workbooks across sheets (added/removed/visibility), defined names,
+introduced/resolved errors, formulas and numeric values within `tolerance`.
 
 **`excel_render`** — `path*`, `sheet`, `range`, `style`, `engine`, `maxPixels`
 A PNG. `style=layout` colours every cell by what it holds (input numbers,
@@ -121,16 +130,25 @@ comments). Read returns text in reading order, tables, charts with their data,
 notes and comments (`includePictures` attaches images). Find searches all of
 those. Render exports slides as PowerPoint draws them.
 
+**`docx_inspect`**, **`docx_read`**, **`docx_find`** —
+`path*`, `section`, `start`, `limit`, `include` (`headers`, `comments`,
+`tracked`), `format`. Pure-Go Word (`.docx`) mapping, section-filtered Markdown
+reading (with tables, comments and tracked changes), and full-document search.
+
 ### Change
 
 | Tool | Ops | Notes |
 | --- | --- | --- |
+| `excel_create` | create | Creates a new `.xlsx`/`.xlsm` with named `sheets`; refuses to overwrite unless `overwrite:true`. |
 | `excel_write` | `set` (default), `append`, `insert_rows`, `delete_rows`, `insert_cols`, `delete_cols`, `clear` | `values` is rows of strings/numbers/booleans/null; `"=..."` is a formula. `append` adds below a sheet's data or a `table` (which grows). Reads back what it wrote. |
 | `excel_replace` | find/replace | In formulas (default) and/or text values; `regex` with `$1` groups; **`preview` is on by default** — set `preview:false` to apply. |
 | `excel_format` | — | One `style` for the range or a per-cell `styles` grid; `numberFormat`, `columnWidth`, `rowHeight`. Only the parts given change. |
 | `excel_sheet` | `add`, `copy`, `rename`, `move`, `hide`, `unhide`, `delete` | `rename` updates formulas on every sheet, as Excel does. |
 | `excel_name` | `set`, `delete` | `set` refuses to repoint an existing name unless `replace:true`. |
 | `excel_table` | `create`, `delete`, `resize` | `delete` keeps the cells; `resize` moves the last row. |
+| `excel_feature` | `merge`, `unmerge`, `comment_set`, `comment_delete`, `freeze`, `validation_set`, `validation_clear`, `chart_add`, `chart_delete` | Pure-Go sheet features: merges, comments, frozen panes, dropdown/numeric validations and embedded charts. |
+| `pptx_write` | `create`, `replace_text`, `set_table`, `set_notes`, `add_slide`, `delete_slide` | Pure-Go `.pptx` creation and editing, preserving run formatting (`preview:true` supported on `replace_text`). |
+| `docx_write` | `create`, `append`, `replace_text`, `set_table` | Pure-Go `.docx` creation and editing (headings, paragraphs, bullets, tables), preserving run formatting. |
 
 Read-only tools carry the MCP read-only hint; every tool that writes (the six
 above and `excel_export`) carries the destructive hint, since each can

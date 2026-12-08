@@ -52,6 +52,25 @@ func Resolve(p string, exts ...string) (string, error) {
 	return p, nil
 }
 
+// ResolveOutput validates an output path for a file that may not exist yet.
+func ResolveOutput(p string, exts ...string) (string, error) {
+	p = strings.TrimSpace(strings.Trim(strings.TrimSpace(p), `"`))
+	if p == "" {
+		return "", fmt.Errorf("path is required")
+	}
+	if !filepath.IsAbs(p) {
+		return "", fmt.Errorf("path %q must be absolute", p)
+	}
+	p = filepath.Clean(p)
+	if info, err := os.Stat(p); err == nil && info.IsDir() {
+		return "", fmt.Errorf("%s is a folder, not a file", p)
+	}
+	if len(exts) > 0 && !slices.Contains(exts, strings.ToLower(filepath.Ext(p))) {
+		return "", fmt.Errorf("%s is not a %s file", filepath.Base(p), strings.Join(exts, ", "))
+	}
+	return p, nil
+}
+
 // stripQuery drops a URL's ?query and #fragment, which SharePoint adds to
 // links (e.g. ?web=1) but which are not part of the file's path.
 func stripQuery(u string) string {

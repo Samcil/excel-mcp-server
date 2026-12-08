@@ -15,11 +15,12 @@ import (
 
 type findArgs struct {
 	tool.Workbook
-	Query      string `json:"query,omitempty" jsonschema:"What to look for. what=text: text or a regular expression (regex=true), case-insensitive. what=errors: optional error to keep, e.g. #REF!. what=references: a defined name, a sheet name, or a range (Data!B2:B9, or B2:B9 on sheet)"`
+	Query      string `json:"query,omitempty" jsonschema:"What to look for. what=text: text or a regular expression (regex=true), case-insensitive. what=errors: optional error to keep, e.g. #REF!. what=references or what=precedents: a defined name, a sheet name (references only), or a cell/range (Data!B2:B9, or B2:B9 on sheet)"`
 	Regex      bool   `json:"regex,omitempty" jsonschema:"Treat query as a regular expression (RE2 syntax)"`
 	In         string `json:"in,omitempty" jsonschema:"Search formulas, values or both (default),enum=formulas,enum=values,enum=both"`
-	Sheet      string `json:"sheet,omitempty" jsonschema:"Search only this sheet (default: every sheet). For what=references it is instead the sheet an unqualified range in query is on, and every sheet is searched"`
-	What       string `json:"what,omitempty" jsonschema:"text (default): cells containing query; errors: cells holding error values, and formulas containing #REF!; references: formula cells that read the name, sheet or range in query, found by resolving every reference rather than by matching text,enum=text,enum=errors,enum=references"`
+	Sheet      string `json:"sheet,omitempty" jsonschema:"Search only this sheet (default: every sheet). For what=references and what=precedents it is instead the sheet an unqualified range in query is on, and every sheet is searched"`
+	What       string `json:"what,omitempty" jsonschema:"text (default): cells containing query; errors: cells holding error values, and formulas containing #REF!; references: formula cells that read the name, sheet or range in query (downstream dependents); precedents: trace upstream cells and inputs feeding query (root-cause audit),enum=text,enum=errors,enum=references,enum=precedents"`
+	Depth      int    `json:"depth,omitempty" jsonschema:"Max hops for what=precedents (default 3) or multi-hop what=references (default 1). 1 to 10"`
 	MaxResults int    `json:"maxResults,omitempty" jsonschema:"Most cells to list (all matches are still counted). Default 100"`
 	tool.Format
 }
@@ -34,13 +35,23 @@ func (a *findArgs) Normalize() error {
 	if a.MaxResults <= 0 {
 		a.MaxResults = 100
 	}
+	if a.Depth == 0 {
+		if a.What == "precedents" {
+			a.Depth = 3
+		} else {
+			a.Depth = 1
+		}
+	}
+	if a.Depth < 1 || a.Depth > 10 {
+		return fmt.Errorf("depth must be between 1 and 10, not %d", a.Depth)
+	}
 	if a.Query == "" && a.What != "errors" {
 		return fmt.Errorf("query is required for what=%s", a.What)
 	}
 	return tool.First(
 		a.ResolvePath(),
 		tool.OneOf("in", a.In, "formulas", "values", "both"),
-		tool.OneOf("what", a.What, "text", "errors", "references"),
+		tool.OneOf("what", a.What, "text", "errors", "references", "precedents"),
 		a.Format.Check(),
 	)
 }
@@ -53,7 +64,8 @@ var findSpec = tool.Spec[findArgs]{
 
 what=text finds formulas and/or values containing query (regex=true for a regular expression).
 what=errors lists cells holding error values (#REF!, #NAME?, #N/A …) with counts per sheet and error, plus formulas containing a broken #REF! reference; query keeps one kind.
-what=references finds every formula that reads a defined name, a sheet or a range. References are resolved, so a range is found however it is reached: directly (B5), inside a range (B1:B10), through a defined name, or by a filled-down formula whose text never mentions it.
+what=references finds every formula that reads a defined name, a sheet or a range (downstream dependents); set depth > 1 to trace multi-hop downstream impact.
+what=precedents traces upstream formulas, inputs and root-cause errors feeding the cell, range or defined name in query (up to depth hops, default 3).
 
 Results are grouped by sheet with each cell's formula and saved value.`,
 	Run: runFind,
@@ -92,7 +104,7 @@ func runFind(ctx context.Context, env *tool.Env, a *findArgs) (*tool.Result, err
 	var res *tool.Result
 	err := env.Store.ReadWorkbook(ctx, a.Path, store.Saved, func(wb excel.Workbook) error {
 		plan := readPlan{}
-		if a.Sheet != "" && a.What != "references" {
+		if a.Sheet != "" && a.What != "references" && a.What != "precedents" {
 			plan.sheets = []string{a.Sheet}
 		}
 		snap, err := takeSnapshot(ctx, wb, plan)
@@ -100,19 +112,37 @@ func runFind(ctx context.Context, env *tool.Env, a *findArgs) (*tool.Result, err
 			return err
 		}
 		out := &findResult{Query: a.Query, What: a.What, Searched: len(snap.model.Sheets)}
-		var match matcher
 		switch a.What {
-		case "text":
-			match, err = textMatcher(a)
-		case "errors":
-			match = errorMatcher(a)
+		case "precedents":
+			if err := tracePrecedents(ctx, wb, snap.model, a, out); err != nil {
+				return err
+			}
 		case "references":
-			match, out.Target, err = referenceMatcher(ctx, wb, snap.model, a)
+			if a.Depth > 1 {
+				if err := traceDependents(ctx, wb, snap.model, a, out); err != nil {
+					return err
+				}
+			} else {
+				match, target, err := referenceMatcher(ctx, wb, snap.model, a)
+				if err != nil {
+					return err
+				}
+				out.Target = target
+				collect(snap.model, match, a.MaxResults, out)
+			}
+		default:
+			var match matcher
+			switch a.What {
+			case "text":
+				match, err = textMatcher(a)
+			case "errors":
+				match = errorMatcher(a)
+			}
+			if err != nil {
+				return err
+			}
+			collect(snap.model, match, a.MaxResults, out)
 		}
-		if err != nil {
-			return err
-		}
-		collect(snap.model, match, a.MaxResults, out)
 		if a.JSON() {
 			res = tool.JSON(out)
 		} else {

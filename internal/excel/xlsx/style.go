@@ -76,6 +76,9 @@ func overlayStyle(base *excelize.Style, s *excel.CellStyle) *excelize.Style {
 }
 
 func overlayFont(dst *excelize.Font, f *excel.FontStyle) {
+	if f.Family != nil && *f.Family != "" {
+		dst.Family = *f.Family
+	}
 	if f.Bold != nil {
 		dst.Bold = *f.Bold
 	}

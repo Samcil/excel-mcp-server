@@ -267,6 +267,7 @@ type Border struct {
 }
 
 type FontStyle struct {
+	Family    *string        `yaml:"family,omitempty"`
 	Bold      *bool          `yaml:"bold,omitempty"`
 	Italic    *bool          `yaml:"italic,omitempty"`
 	Underline *FontUnderline `yaml:"underline,omitempty"`

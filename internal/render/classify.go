@@ -47,13 +47,111 @@ var classColors = [NumClasses]color.RGBA{
 // ClassColor is the fill the layout picture gives class c.
 func ClassColor(c Class) color.RGBA { return classColors[c] }
 
-// Classify reports the class of one cell.
+// Classify reports the class of one cell without workbook context (defined
+// names and same-sheet qualifiers are not resolved).
 func Classify(c *excel.Cell) Class {
+	var zero Classifier
+	return zero.Classify(c)
+}
+
+// Classifier classifies cells on a specific sheet, resolving defined names and
+// table names so formulas that reach another sheet or workbook through them
+// are coloured consistently with explicit sheet references, and ignoring
+// explicit qualifiers that name the sheet itself.
+// A nil or zero Classifier behaves identically to Classify.
+type Classifier struct {
+	sheet  string           // current sheet name (unquoted)
+	names  map[string]Class // lower-case defined/table name -> CrossSheet or External
+	hasMap bool
+}
+
+// NewClassifier builds a sheet-aware Classifier from the workbook's defined
+// names and sheet metadata.
+func NewClassifier(sheet string, definedNames []excel.DefinedName, sheets []excel.SheetInfo) *Classifier {
+	cl := &Classifier{sheet: sheet}
+
+	// Select the winning definition for each name visible from sheet: a
+	// sheet-scoped name shadows a workbook-scoped one.
+	visible := make(map[string]excel.DefinedName, len(definedNames))
+	for _, dn := range definedNames {
+		if dn.Scope != "" && !strings.EqualFold(dn.Scope, sheet) {
+			continue
+		}
+		key := strings.ToLower(dn.Name)
+		prev, exists := visible[key]
+		if !exists || (dn.Scope != "" && prev.Scope == "") {
+			visible[key] = dn
+		}
+	}
+
+	reach := make(map[string]Class)
+
+	// Tables living on other sheets count as CrossSheet when referenced by name.
+	for _, info := range sheets {
+		if strings.EqualFold(info.Name, sheet) {
+			continue
+		}
+		for _, t := range info.Tables {
+			if t.Name != "" {
+				reach[strings.ToLower(t.Name)] = CrossSheet
+			}
+		}
+	}
+
+	// Direct reach of each visible defined name from its RefersTo expression.
+	for key, dn := range visible {
+		otherSheet, otherBook := formulaReachFor(dn.RefersTo, sheet)
+		switch {
+		case otherBook:
+			reach[key] = External
+		case otherSheet && reach[key] != External:
+			reach[key] = CrossSheet
+		}
+	}
+
+	// Propagate reach transitively through defined names that reference other
+	// defined names or other-sheet tables (bounded by fixed-point iterations).
+	if len(reach) > 0 && len(visible) > 0 {
+		for range len(visible) {
+			changed := false
+			for key, dn := range visible {
+				cur := reach[key]
+				if cur == External {
+					continue
+				}
+				if r := identReach(dn.RefersTo, reach); r > cur {
+					reach[key] = r
+					changed = true
+				}
+			}
+			if !changed {
+				break
+			}
+		}
+	}
+
+	if len(reach) > 0 {
+		cl.names = reach
+		cl.hasMap = true
+	}
+	return cl
+}
+
+// Classify reports the class of one cell using cl's sheet and name context.
+func (cl *Classifier) Classify(c *excel.Cell) Class {
 	switch {
 	case c.Kind == excel.Error:
 		return Error
 	case c.Formula != "":
-		switch otherSheet, otherBook := formulaReach(c.Formula); {
+		sheet := ""
+		var names map[string]Class
+		if cl != nil {
+			sheet = cl.sheet
+			if cl.hasMap {
+				names = cl.names
+			}
+		}
+		switch otherSheet, otherBook := formulaReachWith(c.Formula, sheet, names); {
 		case otherBook:
 			return External
 		case otherSheet:
@@ -76,32 +174,225 @@ func Classify(c *excel.Cell) Class {
 // outside string literals) and whether that sheet is in another workbook (a
 // "[n]" link index or a "[Book.xlsx]" name before the "!").
 func formulaReach(f string) (otherSheet, otherBook bool) {
-	if strings.IndexByte(f, '!') < 0 {
+	return formulaReachFor(f, "")
+}
+
+func formulaReachFor(f, selfSheet string) (otherSheet, otherBook bool) {
+	return formulaReachWith(f, selfSheet, nil)
+}
+
+func formulaReachWith(f, selfSheet string, names map[string]Class) (otherSheet, otherBook bool) {
+	hasBang := strings.IndexByte(f, '!') >= 0
+	if !hasBang && len(names) == 0 {
 		return false, false
 	}
-	inString, pendingBook := false, false
-	for i := 0; i < len(f); i++ {
-		switch ch := f[i]; {
-		case ch == '"':
-			inString = !inString
-		case inString:
-		case ch == '[':
-			end := strings.IndexByte(f[i:], ']')
-			if end < 0 {
-				continue
-			}
-			if inner := f[i+1 : i+end]; isLinkIndex(inner) || strings.Contains(strings.ToLower(inner), ".xl") {
-				pendingBook = true
-			}
-			i += end
-		case ch == '!':
-			otherSheet = true
-			if pendingBook {
-				return true, true
+
+	// Pass 1: explicit sheet / workbook qualifiers before '!'.
+	if hasBang {
+		inString := false
+		for i := 0; i < len(f); i++ {
+			ch := f[i]
+			switch {
+			case ch == '"':
+				inString = !inString
+			case inString:
+			case ch == '\'':
+				// Quoted sheet/book prefix: 'Sheet Name'!A1 or '[1]Sheet'!A1.
+				end := i + 1
+				for end < len(f) {
+					if f[end] == '\'' {
+						if end+1 < len(f) && f[end+1] == '\'' {
+							end += 2
+							continue
+						}
+						break
+					}
+					end++
+				}
+				if end < len(f) && end+1 < len(f) && f[end+1] == '!' {
+					raw := f[i+1 : end]
+					if hasExternalBook(raw) {
+						return true, true
+					}
+					sheetName := raw
+					if strings.Contains(sheetName, "''") {
+						sheetName = strings.ReplaceAll(sheetName, "''", "'")
+					}
+					if selfSheet == "" || !strings.EqualFold(sheetName, selfSheet) {
+						otherSheet = true
+					}
+					i = end + 1
+				} else {
+					i = end
+				}
+			case ch == '[':
+				end := strings.IndexByte(f[i:], ']')
+				if end < 0 {
+					continue
+				}
+				inner := f[i+1 : i+end]
+				after := i + end + 1
+				if isExternalBracket(inner) {
+					// Check for [1]!Name or [1]Sheet!A1 (or [Book.xlsx]Sheet!A1).
+					j := after
+					for j < len(f) && isUnquotedSheetChar(f[j]) {
+						j++
+					}
+					if j < len(f) && f[j] == '!' {
+						return true, true
+					}
+				}
+				i += end
+			case ch == '!':
+				// Unquoted sheet prefix immediately preceding '!'.
+				start := i
+				for start > 0 && isUnquotedSheetChar(f[start-1]) {
+					start--
+				}
+				// Include 3-D sheet span (Sheet1:Sheet3!).
+				if start > 0 && f[start-1] == ':' {
+					otherSheet = true
+					continue
+				}
+				prefix := f[start:i]
+				if selfSheet == "" || !strings.EqualFold(prefix, selfSheet) {
+					otherSheet = true
+				}
 			}
 		}
 	}
+
+	if len(names) == 0 {
+		return otherSheet, false
+	}
+
+	// Pass 2: identifiers matching defined names or other-sheet tables.
+	if r := identReach(f, names); r == External {
+		return true, true
+	} else if r == CrossSheet {
+		otherSheet = true
+	}
 	return otherSheet, false
+}
+
+// identReach scans f for standalone identifiers (outside strings, quoted sheet
+// names, and bracketed specifiers, and not followed by '(') that match names.
+func identReach(f string, names map[string]Class) Class {
+	best := Formula
+	var buf [64]byte
+	for i := 0; i < len(f); {
+		ch := f[i]
+		switch {
+		case ch == '"':
+			i++
+			for i < len(f) {
+				if f[i] == '"' {
+					i++
+					if i < len(f) && f[i] == '"' {
+						i++
+						continue
+					}
+					break
+				}
+				i++
+			}
+		case ch == '\'':
+			i++
+			for i < len(f) {
+				if f[i] == '\'' {
+					i++
+					if i < len(f) && f[i] == '\'' {
+						i++
+						continue
+					}
+					break
+				}
+				i++
+			}
+		case ch == '[':
+			depth := 1
+			i++
+			for i < len(f) && depth > 0 {
+				if f[i] == '[' {
+					depth++
+				} else if f[i] == ']' {
+					depth--
+				}
+				i++
+			}
+		case isIdentStart(ch):
+			start := i
+			i++
+			for i < len(f) && isIdentContinue(f[i]) {
+				i++
+			}
+			// Function call (Name(...) ) or sheet qualifier (Name!...) or qualified member (Sheet!Name).
+			if i < len(f) && (f[i] == '(' || f[i] == '!') {
+				continue
+			}
+			if start > 0 && (f[start-1] == '!' || f[start-1] == '.') {
+				continue
+			}
+			word := f[start:i]
+			var key string
+			if len(word) <= len(buf) {
+				for k := 0; k < len(word); k++ {
+					b := word[k]
+					if b >= 'A' && b <= 'Z' {
+						b += 'a' - 'A'
+					}
+					buf[k] = b
+				}
+				key = string(buf[:len(word)])
+			} else {
+				key = strings.ToLower(word)
+			}
+			if cls, ok := names[key]; ok {
+				if cls == External {
+					return External
+				}
+				if cls > best {
+					best = cls
+				}
+			}
+		default:
+			i++
+		}
+	}
+	return best
+}
+
+func hasExternalBook(quoted string) bool {
+	for i := 0; i < len(quoted); i++ {
+		if quoted[i] != '[' {
+			continue
+		}
+		end := strings.IndexByte(quoted[i:], ']')
+		if end < 0 {
+			return false
+		}
+		if isExternalBracket(quoted[i+1 : i+end]) {
+			return true
+		}
+		i += end
+	}
+	return false
+}
+
+func isExternalBracket(inner string) bool {
+	return isLinkIndex(inner) || strings.Contains(strings.ToLower(inner), ".xl")
+}
+
+func isUnquotedSheetChar(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.'
+}
+
+func isIdentStart(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '\\' || c >= 0x80
+}
+
+func isIdentContinue(c byte) bool {
+	return isIdentStart(c) || (c >= '0' && c <= '9') || c == '.'
 }
 
 func isLinkIndex(s string) bool {

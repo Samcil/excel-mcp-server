@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 
+	"office-mcp/internal/brand"
 	"office-mcp/internal/excel"
 	"office-mcp/internal/pptx"
 )
@@ -61,12 +63,12 @@ func (s *Store) ReadPresentation(ctx context.Context, path string, fn func(*pptx
 		})
 }
 
-// RenderSlides renders the given slides (1-based) to PNG through PowerPoint,
-// calling fn for each in turn. The PowerPoint copy stays open with the cached
-// deck, so later renders of the same file skip the start-up cost.
+// RenderSlides renders the given slides (1-based) to PNG, preferring PowerPoint
+// COM when available and seamlessly falling back to the pure-Go OOXML renderer
+// for .pptx/.potx/.pptm when running headless without PowerPoint.
 func (s *Store) RenderSlides(ctx context.Context, path string, slides []int, width int, fn func(slide *pptx.Slide, png []byte) error) error {
-	if s.ppt == nil {
-		return fmt.Errorf("rendering slides needs Microsoft PowerPoint, which is not available here: %w", excel.ErrUnsupported)
+	if isLegacyPPT(path) && s.ppt == nil {
+		return fmt.Errorf("rendering legacy .ppt slides needs Microsoft PowerPoint, which is not available here: %w", excel.ErrUnsupported)
 	}
 	if err := checkPresentation(path); err != nil {
 		return err
@@ -82,21 +84,36 @@ func (s *Store) RenderSlides(ctx context.Context, path string, slides []int, wid
 					return err
 				}
 			}
-			if p.show == nil {
-				show, err := s.ppt.Open(ctx, path)
-				if err != nil {
+			if p.show == nil && s.ppt != nil {
+				if show, err := s.ppt.Open(ctx, path); err == nil {
+					p.show = show
+				} else if isLegacyPPT(path) {
 					return err
 				}
-				p.show = show
 			}
 			for _, n := range slides {
-				img, err := p.show.Export(ctx, n, width)
+				var img []byte
+				var err error
+				if p.show != nil {
+					img, err = p.show.Export(ctx, n, width)
+				}
+				if p.show == nil || err != nil {
+					if isLegacyPPT(path) {
+						if err != nil {
+							return err
+						}
+						return fmt.Errorf("rendering legacy .ppt needs Microsoft PowerPoint: %w", excel.ErrUnsupported)
+					}
+					img, err = pptx.RenderSlideOOXML(path, n, width)
+				}
 				if err != nil {
 					return err
 				}
 				sl, _ := p.deck.Slide(n)
-				if err := fn(sl, img); err != nil {
-					return err
+				if fn != nil {
+					if err := fn(sl, img); err != nil {
+						return err
+					}
 				}
 			}
 			return nil
@@ -138,3 +155,41 @@ func checkPresentation(path string) error {
 }
 
 func isLegacyPPT(path string) bool { return strings.EqualFold(filepath.Ext(path), ".ppt") }
+
+// EditPresentation serialises a mutation of the .pptx file at path and evicts
+// any cached parsed deck afterwards.
+func (s *Store) EditPresentation(ctx context.Context, path string, fn func() error) error {
+	if isLegacyPPT(path) {
+		return fmt.Errorf("editing legacy .ppt is not supported; save it as .pptx first: %w", excel.ErrUnsupported)
+	}
+	if err := checkPresentation(path); err != nil {
+		return err
+	}
+	mu, _ := s.edits.LoadOrStore(key(path), &sync.Mutex{})
+	mu.(*sync.Mutex).Lock()
+	defer mu.(*sync.Mutex).Unlock()
+	defer s.cache.evict(path)
+	s.cache.evict(path)
+	return fn()
+}
+
+// CreatePresentation creates a brand-new .pptx at path with the editorial preset.
+func (s *Store) CreatePresentation(ctx context.Context, path string, slides []pptx.SlideContent, overwrite bool) error {
+	return s.CreatePresentationWithBrand(ctx, path, slides, brand.Preset("editorial"), overwrite)
+}
+
+// CreatePresentationWithBrand creates a brand-new .pptx at path styled with bk.
+func (s *Store) CreatePresentationWithBrand(ctx context.Context, path string, slides []pptx.SlideContent, bk brand.BrandKit, overwrite bool) error {
+	if !strings.EqualFold(filepath.Ext(path), ".pptx") {
+		return fmt.Errorf("can only create .pptx presentations, not %s", filepath.Base(path))
+	}
+	mu, _ := s.edits.LoadOrStore(key(path), &sync.Mutex{})
+	mu.(*sync.Mutex).Lock()
+	defer mu.(*sync.Mutex).Unlock()
+	defer s.cache.evict(path)
+	if !overwrite && Exists(path) {
+		return fmt.Errorf("%s already exists; pass overwrite=true to replace it", path)
+	}
+	s.cache.evict(path)
+	return pptx.CreateWithBrand(path, slides, bk)
+}

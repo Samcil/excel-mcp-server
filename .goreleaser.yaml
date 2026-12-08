@@ -7,14 +7,24 @@ before:
     - go test ./...
 
 builds:
-  - main: ./cmd/office-mcp
+  - id: unix
+    main: ./cmd/office-mcp
     binary: office-mcp
     env:
       - CGO_ENABLED=0
-    goos: [windows, linux, darwin]
+    goos: [linux, darwin]
     goarch: [amd64, arm64]
     ldflags:
       - -s -w -X main.version={{.Version}}
+  - id: windows
+    main: ./cmd/office-mcp
+    binary: office-mcp
+    env:
+      - CGO_ENABLED=0
+    goos: [windows]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -X main.version={{.Version}}
 
 archives:
   - formats: [zip]

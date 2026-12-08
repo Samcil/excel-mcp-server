@@ -20,6 +20,15 @@ func main() {
 		fmt.Println(version)
 		return
 	}
+	// One-shot subcommands (audit, kit, fill, validate) run and exit; with no
+	// subcommand the process is the MCP server on stdio.
+	if handled, err := runCLI(os.Args[1:]); handled {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "office-mcp:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	st := store.New(store.Options{
 		MaxOpen:    envInt("OFFICE_MCP_MAX_OPEN", 4),
 		Excel:      excelAutomation(),

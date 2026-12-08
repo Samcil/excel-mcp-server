@@ -90,8 +90,15 @@ func TestPresentationFormats(t *testing.T) {
 	if err := s.ReadPresentation(ctx, ppt, func(*pptx.Deck) error { return nil }); !errors.Is(err, excel.ErrUnsupported) {
 		t.Errorf(".ppt without PowerPoint: %v", err)
 	}
-	if err := s.RenderSlides(ctx, deckFixture(t, "a.pptx"), []int{1}, 100, nil); !errors.Is(err, excel.ErrUnsupported) {
-		t.Errorf("render without PowerPoint: %v", err)
+	if err := s.RenderSlides(ctx, ppt, []int{1}, 200, nil); !errors.Is(err, excel.ErrUnsupported) {
+		t.Errorf("render .ppt without PowerPoint: %v", err)
+	}
+	var gotPNG []byte
+	if err := s.RenderSlides(ctx, deckFixture(t, "a.pptx"), []int{1}, 640, func(_ *pptx.Slide, png []byte) error {
+		gotPNG = png
+		return nil
+	}); err != nil || len(gotPNG) < 200 {
+		t.Errorf("pure-Go OOXML render without PowerPoint failed: err=%v bytes=%d", err, len(gotPNG))
 	}
 }
 

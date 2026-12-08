@@ -14,4 +14,5 @@ func Register(s *server.MCPServer, env *tool.Env) {
 	tool.Add(s, env, inspectSpec)
 	tool.Add(s, env, findSpec)
 	tool.Add(s, env, exportSpec)
+	tool.Add(s, env, diffSpec)
 }

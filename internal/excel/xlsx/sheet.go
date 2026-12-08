@@ -22,9 +22,10 @@ type Sheet struct {
 }
 
 var (
-	_ excel.Sheet        = (*Sheet)(nil)
-	_ excel.SheetEditor  = (*Sheet)(nil)
-	_ excel.TableResizer = (*Sheet)(nil)
+	_ excel.Sheet         = (*Sheet)(nil)
+	_ excel.SheetEditor   = (*Sheet)(nil)
+	_ excel.TableResizer  = (*Sheet)(nil)
+	_ excel.FeatureEditor = (*Sheet)(nil)
 )
 
 func (s *Sheet) Name() string { return s.name }
@@ -47,9 +48,12 @@ func (s *Sheet) UsedRange(ctx context.Context) (excel.Rect, error) {
 func (s *Sheet) Read(ctx context.Context, r excel.Rect, want excel.Want) (*excel.Grid, error) {
 	var g *excel.Grid
 	var err error
-	if s.wb.stale {
+	switch {
+	case s.wb.recalc:
+		g, err = s.readRecalc(ctx, r, want)
+	case s.wb.stale:
 		g, err = s.readExcelize(r, want)
-	} else {
+	default:
 		g, err = s.wb.pkg.ReadCells(s.name, r, want)
 	}
 	if err != nil || !want.Has(excel.Display) {

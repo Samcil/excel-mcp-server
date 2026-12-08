@@ -24,12 +24,15 @@ type Band struct {
 
 // Columns summarises g, for a reader who cannot see the picture, as runs of
 // columns with the same dominant class.
-func Columns(g *excel.Grid) []Run {
+func Columns(g *excel.Grid) []Run { return ColumnsWith(g, nil) }
+
+// ColumnsWith summarises g using cl to classify each cell.
+func ColumnsWith(g *excel.Grid, cl *Classifier) []Run {
 	r := g.Rect
 	C := r.Cols()
 	counts := make([]Counts, C)
 	for i := range g.Cells {
-		counts[i%C][Classify(&g.Cells[i])]++
+		counts[i%C][cl.Classify(&g.Cells[i])]++
 	}
 	var runs []Run
 	for j := range counts {
@@ -44,7 +47,10 @@ func Columns(g *excel.Grid) []Run {
 }
 
 // Rows summarises g as bands of rows with an identical class pattern.
-func Rows(g *excel.Grid) []Band {
+func Rows(g *excel.Grid) []Band { return RowsWith(g, nil) }
+
+// RowsWith summarises g as bands of rows using cl to classify each cell.
+func RowsWith(g *excel.Grid, cl *Classifier) []Band {
 	r := g.Rect
 	C := r.Cols()
 	prev := make([]Class, C)
@@ -52,7 +58,7 @@ func Rows(g *excel.Grid) []Band {
 	var bands []Band
 	for i := 0; i < r.Rows(); i++ {
 		for j := range cur {
-			cur[j] = Classify(&g.Cells[i*C+j])
+			cur[j] = cl.Classify(&g.Cells[i*C+j])
 		}
 		if n := len(bands); n > 0 && slices.Equal(cur, prev) {
 			bands[n-1].To = r.Row1 + i

@@ -92,7 +92,7 @@ func runRender(ctx context.Context, env *tool.Env, a *renderArgs) (*tool.Result,
 		if a.Style == "layout" {
 			res, err = renderLayout(ctx, wb, sh, target, a)
 		} else {
-			res, err = renderAppearance(ctx, sh, target, explicit, a)
+			res, err = renderAppearance(ctx, wb, sh, target, explicit, a)
 		}
 		return err
 	})
@@ -109,9 +109,11 @@ func renderLayout(ctx context.Context, wb excel.Workbook, sh excel.Sheet, target
 		return nil, err
 	}
 	app, appNote := appearanceOf(ctx, sh, target)
-	regions := regionsOf(ctx, wb, sh.Name())
+	infos, _ := wb.Sheets(ctx)
+	regions := regionsFrom(infos, sh.Name())
+	cl := classifierOf(ctx, wb, sh.Name(), infos)
 	place := excel.QuoteSheet(sh.Name()) + "!" + target.String()
-	out := render.Layout(grid, app, render.LayoutOptions{Title: place, MaxPixels: a.MaxPixels, Regions: regions})
+	out := render.Layout(grid, app, render.LayoutOptions{Title: place, MaxPixels: a.MaxPixels, Regions: regions, Classifier: cl})
 	png, err := render.EncodePNG(out.Image)
 	if err != nil {
 		return nil, err
@@ -125,8 +127,8 @@ func renderLayout(ctx context.Context, wb excel.Workbook, sh excel.Sheet, target
 		r.Note("Each pixel covers a block of cells: it takes the block's most common non-empty kind, paler the more of the block is empty; any error in a block makes it red.")
 	}
 	r.Heading(3, "Structure")
-	r.Bullet("Columns (most common kind): %s", describeColumns(render.Columns(grid), 40))
-	r.Bullet("Rows (bands with the same pattern across the columns): %s", describeBands(render.Rows(grid), 30))
+	r.Bullet("Columns (most common kind): %s", describeColumns(render.ColumnsWith(grid, cl), 40))
+	r.Bullet("Rows (bands with the same pattern across the columns): %s", describeBands(render.RowsWith(grid, cl), 30))
 	describeFeatures(r, app, regions, out)
 	if appNote != "" {
 		r.Note("%s", appNote)
@@ -152,11 +154,7 @@ func appearanceOf(ctx context.Context, sh excel.Sheet, r excel.Rect) (*excel.App
 	return app, ""
 }
 
-func regionsOf(ctx context.Context, wb excel.Workbook, sheet string) []render.Region {
-	infos, err := wb.Sheets(ctx)
-	if err != nil {
-		return nil
-	}
+func regionsFrom(infos []excel.SheetInfo, sheet string) []render.Region {
 	var out []render.Region
 	for _, info := range infos {
 		if info.Name != sheet {
@@ -174,6 +172,11 @@ func regionsOf(ctx context.Context, wb excel.Workbook, sheet string) []render.Re
 		}
 	}
 	return out
+}
+
+func classifierOf(ctx context.Context, wb excel.Workbook, sheet string, infos []excel.SheetInfo) *render.Classifier {
+	names, _ := wb.Names(ctx)
+	return render.NewClassifier(sheet, names, infos)
 }
 
 var colourNames = [render.NumClasses]string{"white", "amber", "blue", "lavender", "grey", "green", "orange", "red"}
@@ -272,7 +275,7 @@ func describeFeatures(r *tool.Result, app *excel.Appearance, regions []render.Re
 	}
 }
 
-func renderAppearance(ctx context.Context, sh excel.Sheet, target excel.Rect, explicit bool, a *renderArgs) (*tool.Result, error) {
+func renderAppearance(ctx context.Context, wb excel.Workbook, sh excel.Sheet, target excel.Rect, explicit bool, a *renderArgs) (*tool.Result, error) {
 	area := target
 	if !explicit {
 		area.Row2 = min(area.Row2, area.Row1+defaultAppRows-1)
@@ -314,9 +317,11 @@ func renderAppearance(ctx context.Context, sh excel.Sheet, target excel.Rect, ex
 	if err != nil {
 		return nil, err
 	}
+	infos, _ := wb.Sheets(ctx)
+	cl := classifierOf(ctx, wb, sh.Name(), infos)
 	var counts render.Counts
 	for i := range grid.Cells {
-		counts[render.Classify(&grid.Cells[i])]++
+		counts[cl.Classify(&grid.Cells[i])]++
 	}
 	r := tool.New()
 	r.Linef("**%s%s** · appearance · %d×%d px at 100%% zoom", place, shown, img.Rect.Dx(), img.Rect.Dy())
