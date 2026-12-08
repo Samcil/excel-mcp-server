@@ -14,7 +14,7 @@ import (
 type polishArgs struct {
 	tool.Workbook
 	Sheet          string `json:"sheet,omitempty" jsonschema:"Polish only this sheet (default: every visible non-chart worksheet in the workbook)"`
-	Theme          string `json:"theme,omitempty" jsonschema:"Visual theme when brandPath is omitted: editorial (default: warm paper, near-black ink, forest accent), cobalt/tillflow (deep navy header, ice tint, royal cobalt accent), wallstreet (classic IB navy/blue/green), minimal (Tufte print-first), or obsidian (warm paper with vermilion accent),enum=editorial,enum=cobalt,enum=tillflow,enum=wallstreet,enum=minimal,enum=obsidian"`
+	Theme          string `json:"theme,omitempty" jsonschema:"Visual theme when brandPath is omitted: editorial (default: warm paper, near-black ink, forest accent), cobalt (deep navy header, ice tint, royal cobalt accent), wallstreet (classic IB navy/blue/green), minimal (Tufte print-first), or obsidian (warm paper with vermilion accent),enum=editorial,enum=cobalt,enum=wallstreet,enum=minimal,enum=obsidian"`
 	BrandPath      string `json:"brandPath,omitempty" jsonschema:"Optional path to a brand.json kit (from office_template) or an existing company .css/.pptx/.docx/.xlsx/.zip file to apply its exact palette and typography to the workbook"`
 	SemanticColors *bool  `json:"semanticColors,omitempty" jsonschema:"Color hardcoded numeric inputs blue, same-sheet formulas ink/black, cross-sheet formulas forest green, external links orange, errors crimson (default: true)"`
 	HideGridlines  *bool  `json:"hideGridlines,omitempty" jsonschema:"Hide worksheet gridlines for clean presentation (default: true)"`
@@ -29,7 +29,7 @@ func (a *polishArgs) Normalize() error {
 	}
 	return tool.First(
 		a.ResolvePath(),
-		tool.OneOf("theme", a.Theme, "editorial", "cobalt", "tillflow", "wallstreet", "minimal", "obsidian"),
+		tool.OneOf("theme", a.Theme, "editorial", "cobalt", "wallstreet", "minimal", "obsidian"),
 	)
 }
 

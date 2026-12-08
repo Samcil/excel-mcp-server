@@ -36,7 +36,7 @@ type FillReport struct {
 
 // Discover inspects a single company asset (.pptx, .potx, .docx, .dotx, .xlsx,
 // .xltx, .css, .html), a directory of brand assets, or a .zip brand package
-// (such as tillflow-outlay-package.zip), extracting deep BrandKit DNA.
+// (such as a company brand or web package .zip), extracting deep BrandKit DNA.
 func Discover(path string) (BrandKit, error) {
 	return DiscoverWithOptions([]string{path}, DiscoverOptions{})
 }
@@ -322,7 +322,7 @@ var (
 
 func fuseCSSBytes(raw []byte, label string, bk *BrandKit) (int, int) {
 	text := string(raw)
-	// Extract brand name from top CSS banner comment if present (e.g. "TillFlow — Consistent Brand...").
+	// Extract brand name from top CSS banner comment if present (e.g. "Acme — Brand Palette").
 	if idx := strings.Index(text, "*/"); idx > 0 && idx < 400 {
 		hdr := text[:idx]
 		for _, line := range strings.Split(hdr, "\n") {
@@ -577,18 +577,13 @@ func fuseHTMLBytes(raw []byte, label string, bk *BrandKit) {
 			break
 		}
 	}
-	if strings.Contains(text, "01 / POS") || strings.Contains(text, "00 / HERO") {
+	if regexp.MustCompile(`\b0[0-4]\s*/\s*[A-Z]{2,}\b`).MatchString(text) {
 		bk.Voice.KickerPattern = "NN / SECTION"
 	}
 	for _, hm := range reHTMLHeading.FindAllStringSubmatch(text, 6) {
 		clean := strings.Join(strings.Fields(htmlUnescapeSimple(reHTMLTags.ReplaceAllString(hm[1], " "))), " ")
 		if clean != "" && len(bk.Voice.SampleHeadlines) < 5 {
 			bk.Voice.SampleHeadlines = appendUnique(bk.Voice.SampleHeadlines, clean)
-		}
-	}
-	for _, ent := range []string{"EL-SHADDAI Supermarket", "FENIBED Enterprise", "ASEDA Enterprise", "Tish Group"} {
-		if strings.Contains(text, ent) {
-			bk.Voice.KeyEntities = appendUnique(bk.Voice.KeyEntities, ent)
 		}
 	}
 	if m := reFooterCopy.FindStringSubmatch(text); m != nil && bk.Footer == "" {

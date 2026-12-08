@@ -21,7 +21,7 @@ type ChartSpec struct {
 	Title       string            `json:"title,omitempty"`
 	Categories  []string          `json:"categories"`
 	Series      []ChartSeriesSpec `json:"series"`
-	ValueFormat string            `json:"valueFormat,omitempty"` // e.g. "\"GH₵\"#,##0.0" or "0.0%"
+	ValueFormat string            `json:"valueFormat,omitempty"` // e.g. "\"$\"#,##0.0" or "0.0%"
 	ShowLegend  *bool             `json:"showLegend,omitempty"`
 	ShowLabels  *bool             `json:"showLabels,omitempty"`
 }
@@ -52,15 +52,15 @@ type ReceiptItem struct {
 	Accent string `json:"accent,omitempty"` // "green" or "crimson"
 }
 
-// ReceiptSpec renders a crisp sculptural thermal receipt (TillFlow Close-Shift motif).
+// ReceiptSpec renders a crisp sculptural summary receipt card.
 type ReceiptSpec struct {
-	Header   string        `json:"header"`   // e.g. "TILLFLOW · CLOSE SHIFT"
-	Subhead  string        `json:"subhead"`  // e.g. "EL-SHADDAI · Opening Float GH₵3,046"
-	Status   string        `json:"status"`   // e.g. "● SHIFT ACTIVE · OFFLINE SAFE"
+	Header   string        `json:"header"`   // e.g. "DAILY CLOSE · SUMMARY"
+	Subhead  string        `json:"subhead"`  // e.g. "Main Branch · Opening Balance $3,046"
+	Status   string        `json:"status"`   // e.g. "● VERIFIED · RECONCILED"
 	Items    []ReceiptItem `json:"items"`    // receipt line items
-	Expected string        `json:"expected"` // e.g. "GH₵ 3,185.00"
-	Counted  string        `json:"counted"`  // e.g. "GH₵ 3,185.00"
-	Variance string        `json:"variance"` // e.g. "GH₵ 0.00 (Matched!)"
+	Expected string        `json:"expected"` // e.g. "$3,185.00"
+	Counted  string        `json:"counted"`  // e.g. "$3,185.00"
+	Variance string        `json:"variance"` // e.g. "$0.00 (Matched)"
 }
 
 // TierSpec describes one pricing or product stage column.

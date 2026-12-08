@@ -26,11 +26,11 @@ func TestDeepMultiSourceDiscoverScaffoldFillValidateRender(t *testing.T) {
 	env := &tool.Env{Store: st, PageCells: 4000}
 
 	// 1. Build a realistic multi-file brand .zip bundle (CSS tokens + HTML copy/monogram/currency).
-	zipPath := filepath.Join(dir, "tillflow-bundle.zip")
+	zipPath := filepath.Join(dir, "northstar-bundle.zip")
 	var zbuf bytes.Buffer
 	zw := zip.NewWriter(&zbuf)
 	wCSS, _ := zw.Create("website/styles/tokens.css")
-	_, _ = wCSS.Write([]byte(`/* TillFlow — Consistent Brand Blue & White Palette */
+	_, _ = wCSS.Write([]byte(`/* NorthStar — Consistent Brand Blue & White Palette */
 :root {
   --ink: #0f172a;
   --ink-muted: #475569;
@@ -52,13 +52,13 @@ func TestDeepMultiSourceDiscoverScaffoldFillValidateRender(t *testing.T) {
 }`))
 	wHTML, _ := zw.Create("website/index.html")
 	_, _ = wHTML.Write([]byte(`<!doctype html><html><head>
-<title>TillFlow — Complete Control for Ghanaian Retail</title>
-<meta name="description" content="Know before you count. Cash, MoMo, credit, stock and expected cash in one Owner View." />
+<title>NorthStar — Operational Clarity for Multi-Site Teams</title>
+<meta name="description" content="Clarity before close. Ledger, inventory, and cash reconciliation in one view." />
 </head><body>
-<header><span class="hud__mark">TF</span></header>
-<h1>Complete control <span class="serif-accent">over your business.</span></h1>
-<p>Ring up Royal Aroma Rice GH₵95.00 at EL-SHADDAI Supermarket and FENIBED Enterprise.</p>
-<footer>&copy; 2026 TillFlow. A Tish Group product.</footer>
+<header><span class="hud__mark">NS</span></header>
+<h1>Operational clarity <span class="serif-accent">for every location.</span></h1>
+<p>Reconcile £95.00 transactions automatically across regional branches.</p>
+<footer>&copy; 2026 NorthStar Systems Ltd.</footer>
 </body></html>`))
 	_ = zw.Close()
 	if err := os.WriteFile(zipPath, zbuf.Bytes(), 0o644); err != nil {
@@ -66,7 +66,7 @@ func TestDeepMultiSourceDiscoverScaffoldFillValidateRender(t *testing.T) {
 	}
 
 	// 2. Discover directly from the .zip bundle!
-	brandOut := filepath.Join(dir, "tillflow_brand.json")
+	brandOut := filepath.Join(dir, "northstar_brand.json")
 	assetsOut := filepath.Join(dir, "assets")
 	discArgs := &templateArgs{Op: "discover", Path: zipPath, Out: brandOut, AssetsDir: assetsOut, Overwrite: true}
 	if err := discArgs.Normalize(); err != nil {
@@ -77,7 +77,7 @@ func TestDeepMultiSourceDiscoverScaffoldFillValidateRender(t *testing.T) {
 		t.Fatalf("discover zip: %v", err)
 	}
 	outTxt := res.String()
-	for _, want := range []string{"#1E40AF", "Plus Jakarta Sans", "Instrument Serif", "JetBrains Mono", "GH₵", "Know before you count."} {
+	for _, want := range []string{"#1E40AF", "Plus Jakarta Sans", "Instrument Serif", "JetBrains Mono", "£", "Clarity before close."} {
 		if !strings.Contains(outTxt, want) {
 			t.Fatalf("expected %q in discovery report:\n%s", want, outTxt)
 		}
@@ -87,8 +87,8 @@ func TestDeepMultiSourceDiscoverScaffoldFillValidateRender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bk.Monogram != "TF" || bk.Palette.InkOnDark != "#FFFFFF" {
-		t.Fatalf("expected monogram TF and crisp white InkOnDark, got monogram=%q inkOnDark=%q", bk.Monogram, bk.Palette.InkOnDark)
+	if bk.Monogram != "NS" || bk.Palette.InkOnDark != "#FFFFFF" {
+		t.Fatalf("expected monogram NS and crisp white InkOnDark, got monogram=%q inkOnDark=%q", bk.Monogram, bk.Palette.InkOnDark)
 	}
 	if bk.LogoPath == "" {
 		t.Fatalf("expected synthesized monogram PNG logoPath")
@@ -101,7 +101,7 @@ func TestDeepMultiSourceDiscoverScaffoldFillValidateRender(t *testing.T) {
 
 	// 3. Scaffold the 3-format Company Template Kit.
 	kitDir := filepath.Join(dir, "kit")
-	scArgs := &templateArgs{Op: "scaffold", Path: kitDir, BrandPath: brandOut, Name: "TillFlow", Overwrite: true}
+	scArgs := &templateArgs{Op: "scaffold", Path: kitDir, BrandPath: brandOut, Name: "NorthStar", Overwrite: true}
 	if err := scArgs.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -109,9 +109,9 @@ func TestDeepMultiSourceDiscoverScaffoldFillValidateRender(t *testing.T) {
 		t.Fatalf("scaffold: %v", err)
 	}
 
-	pptxTpl := filepath.Join(kitDir, "tillflow_deck_template.pptx")
-	docxTpl := filepath.Join(kitDir, "tillflow_memo_template.docx")
-	xlsxTpl := filepath.Join(kitDir, "tillflow_model_template.xlsx")
+	pptxTpl := filepath.Join(kitDir, "northstar_deck_template.pptx")
+	docxTpl := filepath.Join(kitDir, "northstar_memo_template.docx")
+	xlsxTpl := filepath.Join(kitDir, "northstar_model_template.xlsx")
 
 	// 4. Deep round-trip discovery on all 3 scaffolded Office templates.
 	discPPTX, err := brand.Discover(pptxTpl)
@@ -137,7 +137,7 @@ func TestDeepMultiSourceDiscoverScaffoldFillValidateRender(t *testing.T) {
 	if err != nil {
 		t.Fatalf("discover xlsx: %v", err)
 	}
-	if discXLSX.ExcelProfile == nil || len(discXLSX.ExcelProfile.Sheets) != 3 || !strings.Contains(discXLSX.ExcelProfile.CurrencyFormat, "GH₵") {
+	if discXLSX.ExcelProfile == nil || len(discXLSX.ExcelProfile.Sheets) != 3 || !strings.Contains(discXLSX.ExcelProfile.CurrencyFormat, "£") {
 		t.Fatalf("unexpected XLSX round-trip profile: %+v", discXLSX.ExcelProfile)
 	}
 
@@ -154,72 +154,72 @@ func TestDeepMultiSourceDiscoverScaffoldFillValidateRender(t *testing.T) {
 
 	// 6. Fill PPTX, DOCX, and XLSX (verifying numeric coercion + formula recalculation in XLSX!).
 	vars := map[string]string{
-		"company":          "TillFlow",
-		"quarter":          "Q1 2027",
-		"headline":         "Closing Confidence Scales to *1,450 Ghanaian Shops*",
-		"subtitle":         "Offline-first POS, MoMo reconciliation, and expected cash in one Owner View.",
-		"title":            "TillFlow Q1 2027 *Operating Memorandum*",
-		"author":           "Strategy & Finance",
-		"date":             "March 2027",
-		"section1_title":   "Growth tier drives *64% of net new ARR*",
-		"section1_takeaway": "Annual 2-months-free billing locks in 119% net retention.",
-		"kpi1_label":       "ACTIVE SHOPS",
-		"kpi1_value":       "1,450",
-		"kpi1_delta":       "+310 QoQ",
-		"kpi2_label":       "ANNUALIZED ARR",
-		"kpi2_value":       "GH₵ 8.4M",
-		"kpi2_delta":       "+24% QoQ",
-		"kpi3_label":       "NET RETENTION",
-		"kpi3_value":       "119%",
-		"kpi3_delta":       "Zero churn in Pro",
-		"recommendation":   "Accelerate Kumasi & Takoradi retail corridor onboarding.",
-		"summary":          "Merchant cohorts expanded cleanly across Starter, Growth, and Pro.",
-		"bullet_1":         "Offline queue sync processed 99.94% of drops with zero lost receipts.",
-		"bullet_2":         "Storefront +GH₵200/mo add-on attached to 31% of Growth merchants.",
-		"pillars_title":    "Four Pillars of *Daily Retail Control*",
-		"pillars_subtitle": "One product record across every payment method.",
-		"pillar1_title":    "Every sale starts correctly.",
-		"pillar1_body":     "Cash, MoMo, and credit share one catalog.",
-		"pillar1_proof":    "ZERO MANUAL PRICING ERRORS",
-		"pillar2_title":    "Before shelves go empty.",
-		"pillar2_body":     "Low-stock alerts tied to supplier payables.",
-		"pillar2_proof":    "LIVE REORDER VISIBILITY",
-		"pillar3_title":    "Know before you count.",
-		"pillar3_body":     "Expected cash calculated before shift close.",
-		"pillar3_proof":    "CLOSING CONFIDENCE",
-		"case_headline":    "How Owners Got *Control Back*",
-		"case_subtitle":    "Field proof from Accra & Kumasi supermarkets.",
-		"case_customer":    "EL-SHADDAI Supermarket",
-		"case_owner":       "Akosua Otchere · 1,000+ SKUs",
-		"pull_quote":       "They see expected cash and keep selling when the network drops.",
-		"case_before":      "Hoping the till felt right across 1,000+ products.",
-		"case_turning":     "Moved daily shifts, MoMo, and stock onto TillFlow.",
-		"case_now":         "Instant expected cash and offline-safe shift close.",
-		"section2_title":   "Quarterly Revenue & *Gross Profit Schedule*",
-		"section2_takeaway": "84% software gross margin funds corridor expansion.",
-		"row1_metric":      "Growth Tier Subscriptions",
-		"row1_prior":       "GH₵ 1,120K",
-		"row1_curr":        "GH₵ 1,480K",
-		"row1_var":         "+32.1%",
-		"row2_metric":      "Pro Multi-Branch & Storefront",
-		"row2_prior":       "GH₵ 410K",
-		"row2_curr":        "GH₵ 560K",
-		"row2_var":         "+36.6%",
-		"total_prior":      "GH₵ 1,710K",
-		"total_curr":       "GH₵ 2,285K",
-		"total_var":        "+33.6%",
-		"verdict_title":    "Q2 2027 *Execution Priorities*",
-		"verdict_subtitle": "Scale merchant density while holding <5 month CAC payback.",
-		"action_1":         "Onboard 420 net new supermarkets across Kumasi & Tema.",
-		"action_2":         "Ship automated WhatsApp supplier payable reminders.",
-		"action_3":         "Expand Pro multi-branch audit log adoption above 25%.",
-		"line_item_1":      "Growth Tier SaaS",
-		"line_item_2":      "Pro & Storefront Add-on",
-		"line_item_3":      "Starter Tier SaaS",
-		"line1_prior_num":  "1120",
-		"line1_curr_num":   "1480",
-		"line2_prior_num":  "410",
-		"line2_curr_num":   "560",
+		"company":           "NorthStar",
+		"quarter":           "Q1 2027",
+		"headline":          "Operational Clarity Scales to *1,450 Active Sites*",
+		"subtitle":          "Offline-safe ledger, inventory, and cash reconciliation in one view.",
+		"title":             "NorthStar Q1 2027 *Operating Memorandum*",
+		"author":            "Strategy & Finance",
+		"date":              "March 2027",
+		"section1_title":    "Growth tier drives *64% of net new ARR*",
+		"section1_takeaway": "Annual billing locks in 119% net retention.",
+		"kpi1_label":        "ACTIVE SITES",
+		"kpi1_value":        "1,450",
+		"kpi1_delta":        "+310 QoQ",
+		"kpi2_label":        "ANNUALIZED ARR",
+		"kpi2_value":        "£8.4M",
+		"kpi2_delta":        "+24% QoQ",
+		"kpi3_label":        "NET RETENTION",
+		"kpi3_value":        "119%",
+		"kpi3_delta":        "Zero churn in Pro",
+		"recommendation":    "Accelerate regional partner onboarding.",
+		"summary":           "Cohorts expanded cleanly across Starter, Growth, and Pro.",
+		"bullet_1":          "Offline queue sync processed 99.94% of drops with zero lost entries.",
+		"bullet_2":          "Storefront add-on attached to 31% of Growth accounts.",
+		"pillars_title":     "Four Pillars of *Daily Control*",
+		"pillars_subtitle":  "One product record across every payment method.",
+		"pillar1_title":     "Every transaction starts correctly.",
+		"pillar1_body":      "Cash, card, and credit share one catalog.",
+		"pillar1_proof":     "ZERO MANUAL PRICING ERRORS",
+		"pillar2_title":     "Before shelves go empty.",
+		"pillar2_body":      "Low-stock alerts tied to supplier payables.",
+		"pillar2_proof":     "LIVE REORDER VISIBILITY",
+		"pillar3_title":     "Clarity before close.",
+		"pillar3_body":      "Expected balance calculated before shift close.",
+		"pillar3_proof":     "CLOSING CONFIDENCE",
+		"case_headline":     "How Operators Got *Control Back*",
+		"case_subtitle":     "Field proof from multi-site regional operators.",
+		"case_customer":     "Meridian Market Group",
+		"case_owner":        "Operations Director · 1,000+ SKUs",
+		"pull_quote":        "Teams see expected cash and keep operating when the network drops.",
+		"case_before":       "Reconciling spreadsheets manually across 1,000+ products.",
+		"case_turning":      "Moved daily closes, payments, and stock onto NorthStar.",
+		"case_now":          "Instant expected cash and offline-safe daily close.",
+		"section2_title":    "Quarterly Revenue & *Gross Profit Schedule*",
+		"section2_takeaway": "84% software gross margin funds expansion.",
+		"row1_metric":       "Growth Tier Subscriptions",
+		"row1_prior":        "£1,120K",
+		"row1_curr":         "£1,480K",
+		"row1_var":          "+32.1%",
+		"row2_metric":       "Pro Multi-Branch & Add-on",
+		"row2_prior":        "£410K",
+		"row2_curr":         "£560K",
+		"row2_var":          "+36.6%",
+		"total_prior":       "£1,710K",
+		"total_curr":        "£2,285K",
+		"total_var":         "+33.6%",
+		"verdict_title":     "Q2 2027 *Execution Priorities*",
+		"verdict_subtitle":  "Scale site density while holding <5 month CAC payback.",
+		"action_1":          "Onboard 420 net new locations across priority regions.",
+		"action_2":          "Ship automated supplier payable reminders.",
+		"action_3":          "Expand Pro multi-branch audit log adoption above 25%.",
+		"line_item_1":       "Growth Tier SaaS",
+		"line_item_2":       "Pro & Add-on",
+		"line_item_3":       "Starter Tier SaaS",
+		"line1_prior_num":   "1120",
+		"line1_curr_num":    "1480",
+		"line2_prior_num":   "410",
+		"line2_curr_num":    "560",
 	}
 
 	filledPPTX := filepath.Join(dir, "filled_deck.pptx")

@@ -13,7 +13,7 @@ import (
 
 type kpiCardArg struct {
 	Label string `json:"label" jsonschema:"Short metric label (e.g. EXPECTED CASH)"`
-	Value string `json:"value" jsonschema:"Hero figure (e.g. GH₵ 3,185)"`
+	Value string `json:"value" jsonschema:"Hero figure (e.g. $3,185)"`
 	Delta string `json:"delta,omitempty" jsonschema:"Optional variance or proof tag (e.g. +42% YoY)"`
 }
 
@@ -28,7 +28,7 @@ type chartArg struct {
 	Title       string           `json:"title,omitempty" jsonschema:"Chart title"`
 	Categories  []string         `json:"categories" jsonschema:"Category labels along X/Y axis"`
 	Series      []chartSeriesArg `json:"series" jsonschema:"One or more numeric data series"`
-	ValueFormat string           `json:"valueFormat,omitempty" jsonschema:"Excel/OOXML number format code (e.g. \"GH₵\"#,##0.0 or 0.0%)"`
+	ValueFormat string           `json:"valueFormat,omitempty" jsonschema:"Excel/OOXML number format code (e.g. \"$\"#,##0.0 or 0.0%)"`
 	ShowLegend  *bool            `json:"showLegend,omitempty" jsonschema:"Show series legend"`
 	ShowLabels  *bool            `json:"showLabels,omitempty" jsonschema:"Show direct data labels"`
 }
@@ -87,7 +87,7 @@ type slideContentArg struct {
 	Kicker      string      `json:"kicker,omitempty" jsonschema:"Uppercase monospace eyebrow label above the title"`
 	Title       string      `json:"title,omitempty" jsonschema:"Slide title text (wrap words in *asterisks* for expressive italic serif emphasis)"`
 	Subtitle    string      `json:"subtitle,omitempty" jsonschema:"Italic serif takeaway subtitle below the title"`
-	Watermark   string      `json:"watermark,omitempty" jsonschema:"Optional subtle oversized background typographic glyph (e.g. GH₵)"`
+	Watermark   string      `json:"watermark,omitempty" jsonschema:"Optional subtle oversized background typographic glyph (e.g. 01 or $)"`
 	TrustBar    string      `json:"trustBar,omitempty" jsonschema:"Optional cover bottom-left proof statement"`
 	Body        string      `json:"body,omitempty" jsonschema:"Body paragraph text"`
 	Bullets     []string    `json:"bullets,omitempty" jsonschema:"Editorial em-dash bullet lines"`
@@ -109,7 +109,7 @@ type pptWriteArgs struct {
 	Path        string            `json:"path" jsonschema:"Absolute path of the presentation (.pptx or .pptm), or the https:// URL of one in a synced SharePoint or OneDrive library"`
 	Op          string            `json:"op" jsonschema:"create: create a new art-directed .pptx deck; replace_text: find-and-replace text across slides and notes (preserves formatting); set_table: update cells of a table on slide; set_notes: set speaker notes on slide; add_slide: append a new slide; delete_slide: remove slide(s),enum=create,enum=replace_text,enum=set_table,enum=set_notes,enum=add_slide,enum=delete_slide"`
 	Overwrite   bool              `json:"overwrite,omitempty" jsonschema:"For create: replace an existing file at path (default: false)"`
-	Theme       string            `json:"theme,omitempty" jsonschema:"For create: curated brand preset when brandPath is omitted (editorial, cobalt, tillflow, wallstreet, minimal, obsidian),enum=editorial,enum=cobalt,enum=tillflow,enum=wallstreet,enum=minimal,enum=obsidian"`
+	Theme       string            `json:"theme,omitempty" jsonschema:"For create: curated brand preset when brandPath is omitted (editorial, cobalt, wallstreet, minimal, obsidian),enum=editorial,enum=cobalt,enum=wallstreet,enum=minimal,enum=obsidian"`
 	BrandPath   string            `json:"brandPath,omitempty" jsonschema:"For create: optional path to a brand.json kit (from office_template) or any existing company .css/.pptx/.docx/.xlsx/.zip file to match its colors, monogram, and 3-font grammar"`
 	Slides      []int             `json:"slides,omitempty" jsonschema:"1-based slide numbers for replace_text (omitted = all) or delete_slide"`
 	Slide       int               `json:"slide,omitempty" jsonschema:"1-based slide number for set_table or set_notes"`
@@ -141,7 +141,7 @@ func (a *pptWriteArgs) Normalize() error {
 	}
 	if a.Op == "create" {
 		if a.Theme != "" {
-			if err := tool.OneOf("theme", a.Theme, "editorial", "cobalt", "tillflow", "wallstreet", "minimal", "obsidian"); err != nil {
+			if err := tool.OneOf("theme", a.Theme, "editorial", "cobalt", "wallstreet", "minimal", "obsidian"); err != nil {
 				return err
 			}
 		}

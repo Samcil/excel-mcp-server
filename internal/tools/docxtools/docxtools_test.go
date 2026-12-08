@@ -123,17 +123,17 @@ func TestDocxNativeChartAndRender(t *testing.T) {
 	wa := &writeArgs{
 		Path:     path,
 		Op:       "create",
-		Theme:    "tillflow",
-		Title:    "TillFlow FY27 Plan",
+		Theme:    "cobalt",
+		Title:    "Northstar FY27 Plan",
 		Subtitle: "Revenue & Cash Bridge",
 		Blocks: []blockArg{
 			{Kind: "heading", Level: 1, Text: "Recurring Revenue"},
 			{
 				Kind: "chart",
-				Text: "Figure 1 — Ending ARR by Tier (GH₵M)",
+				Text: "Figure 1 — Ending ARR by Tier ($M)",
 				Chart: &chartArg{
 					Type:       "stacked_column",
-					Title:      "Ending ARR (GH₵M)",
+					Title:      "Ending ARR ($M)",
 					Categories: []string{"FY26E", "FY27E", "FY28E", "FY29E"},
 					Series: []chartSeriesArg{
 						{Name: "Starter", Values: []float64{2.1, 3.0, 4.4, 6.5}},

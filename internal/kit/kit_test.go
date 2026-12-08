@@ -14,7 +14,7 @@ import (
 	"office-mcp/internal/lint"
 )
 
-// spec is a brand unlike TillFlow, so the tests cannot pass by accident of
+// spec is a synthetic test brand with distinct palette and fonts, so tests verify generic discovery.
 // a default: a warm ground, a green accent, different faces.
 func spec() dna.Spec {
 	color := func(role, hex string) dna.ColorToken {

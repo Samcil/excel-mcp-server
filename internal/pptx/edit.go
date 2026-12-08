@@ -32,8 +32,8 @@ type SlideContent struct {
 	Kicker      string       `json:"kicker,omitempty"`      // uppercase monospace eyebrow tag above the title
 	Title       string       `json:"title,omitempty"`       // supports *italic serif* spans inline!
 	Subtitle    string       `json:"subtitle,omitempty"`    // italic serif takeaway below the title
-	Watermark   string       `json:"watermark,omitempty"`   // subtle oversized background glyph (e.g. "GH₵")
-	TrustBar    string       `json:"trustBar,omitempty"`    // bottom-left cover proof line (e.g. "TRUSTED BY EL-SHADDAI SUPERMARKET — ...")
+	Watermark   string       `json:"watermark,omitempty"`   // subtle oversized background glyph (e.g. "$" or "01")
+	TrustBar    string       `json:"trustBar,omitempty"`    // bottom-left cover proof line (e.g. "PREPARED FOR BOARD REVIEW — ...")
 	Body        string       `json:"body,omitempty"`        // prose paragraphs
 	Bullets     []string     `json:"bullets,omitempty"`     // editorial em-dash / arrow bullets
 	Callout     *CalloutSpec `json:"callout,omitempty"`     // highlighted insight callout box
@@ -569,7 +569,7 @@ func buildEditorialSlideXML(
 		shapeID++
 	}
 
-	// Background Watermark glyph (e.g. "GH₵" on Normal Retail Day slide).
+	// Background Watermark glyph (optional subtle oversized typographic anchor).
 	if strings.TrimSpace(sc.Watermark) != "" {
 		wmCol := "EDF3FC"
 		if isDark {

@@ -10,7 +10,7 @@ import (
 )
 
 func TestContrastHealingAndMonogramSynthesis(t *testing.T) {
-	bk := Preset("tillflow")
+	bk := Preset("cobalt")
 	if bk.Monogram != "TF" {
 		t.Fatalf("expected monogram TF, got %q", bk.Monogram)
 	}

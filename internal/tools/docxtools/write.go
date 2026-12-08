@@ -13,7 +13,7 @@ import (
 
 type kpiCardArg struct {
 	Label string `json:"label" jsonschema:"Short metric label (e.g. FY29E ARR)"`
-	Value string `json:"value" jsonschema:"Hero figure (e.g. GH₵ 48.6M)"`
+	Value string `json:"value" jsonschema:"Hero figure (e.g. $48.6M)"`
 	Delta string `json:"delta,omitempty" jsonschema:"Optional variance or note"`
 }
 
@@ -52,7 +52,7 @@ type writeArgs struct {
 	Path        string     `json:"path" jsonschema:"Absolute path of the Word document (.docx), or the https:// URL of one in a synced SharePoint or OneDrive library"`
 	Op          string     `json:"op" jsonschema:"create: write a new publication-grade editorial .docx document; append: append blocks to an existing .docx; replace_text: find-and-replace text across body, headers and footers preserving run formatting; set_table: update cells of an existing table in place,enum=create,enum=append,enum=replace_text,enum=set_table"`
 	Overwrite   bool       `json:"overwrite,omitempty" jsonschema:"For create: replace an existing file at path (default: false)"`
-	Theme       string     `json:"theme,omitempty" jsonschema:"For create: curated brand preset when brandPath is omitted (editorial, cobalt, tillflow, wallstreet, minimal, obsidian),enum=editorial,enum=cobalt,enum=tillflow,enum=wallstreet,enum=minimal,enum=obsidian"`
+	Theme       string     `json:"theme,omitempty" jsonschema:"For create: curated brand preset when brandPath is omitted (editorial, cobalt, wallstreet, minimal, obsidian),enum=editorial,enum=cobalt,enum=wallstreet,enum=minimal,enum=obsidian"`
 	BrandPath   string     `json:"brandPath,omitempty" jsonschema:"For create: optional path to a brand.json kit (from office_template) or any existing company .css/.pptx/.docx/.xlsx/.zip file to match its colors, monogram, and 3-font grammar"`
 	Title       string     `json:"title,omitempty" jsonschema:"For create: executive masthead title (supports *italic serif* spans) and core document title metadata"`
 	Subtitle    string     `json:"subtitle,omitempty" jsonschema:"For create: optional italic serif masthead subtitle"`
@@ -79,7 +79,7 @@ func (a *writeArgs) Normalize() error {
 	}
 	if a.Op == "create" {
 		if a.Theme != "" {
-			if err := tool.OneOf("theme", a.Theme, "editorial", "cobalt", "tillflow", "wallstreet", "minimal", "obsidian"); err != nil {
+			if err := tool.OneOf("theme", a.Theme, "editorial", "cobalt", "wallstreet", "minimal", "obsidian"); err != nil {
 				return err
 			}
 		}

@@ -23,7 +23,7 @@ type templateArgs struct {
 	Out         string            `json:"out,omitempty" jsonschema:"For discover: optional path to save the extracted brand.json; for fill: required output file path (.pptx, .docx, or .xlsx)"`
 	AssetsDir   string            `json:"assetsDir,omitempty" jsonschema:"For discover: optional directory to export extracted or synthesized PNG brand marks/logos"`
 	Overwrite   bool              `json:"overwrite,omitempty" jsonschema:"Overwrite existing output file(s) (default: false)"`
-	Theme       string            `json:"theme,omitempty" jsonschema:"For create_brand or scaffold: curated brand preset (editorial, cobalt, tillflow, wallstreet, minimal, obsidian),enum=editorial,enum=cobalt,enum=tillflow,enum=wallstreet,enum=minimal,enum=obsidian"`
+	Theme       string            `json:"theme,omitempty" jsonschema:"For create_brand or scaffold: curated brand preset (editorial, cobalt, wallstreet, minimal, obsidian),enum=editorial,enum=cobalt,enum=wallstreet,enum=minimal,enum=obsidian"`
 	BrandPath   string            `json:"brandPath,omitempty" jsonschema:"For scaffold: path to a brand.json kit or existing company .css/.html/.zip/directory/.pptx/.docx/.xlsx source"`
 	Name        string            `json:"name,omitempty" jsonschema:"For discover, create_brand, or scaffold: company or kit name override"`
 	Monogram    string            `json:"monogram,omitempty" jsonschema:"For create_brand or scaffold: 1-3 character brand monogram badge (e.g. TF)"`
@@ -38,7 +38,7 @@ type templateArgs struct {
 	SerifFont   string            `json:"serifFont,omitempty" jsonschema:"For create_brand: expressive italic serif font family (e.g. Instrument Serif or Georgia Pro)"`
 	MonoFont    string            `json:"monoFont,omitempty" jsonschema:"For create_brand: monospace font family (e.g. JetBrains Mono or Consolas)"`
 	Footer      string            `json:"footer,omitempty" jsonschema:"For discover, create_brand, or scaffold: default document/slide footer text"`
-	Vars        map[string]string `json:"vars,omitempty" jsonschema:"For fill: map of placeholder keys to values (e.g. {\"company\": \"TillFlow\", \"quarter\": \"Q1 2027\"})"`
+	Vars        map[string]string `json:"vars,omitempty" jsonschema:"For fill: map of placeholder keys to values (e.g. {\"company\": \"Northstar\", \"quarter\": \"Q1 2027\"})"`
 }
 
 var templateOps = []string{"discover", "create_brand", "fill", "scaffold", "validate"}
@@ -51,7 +51,7 @@ func (a *templateArgs) Normalize() error {
 		return fmt.Errorf("op is required (%s)", strings.Join(templateOps, ", "))
 	}
 	if a.Theme != "" {
-		if err := tool.OneOf("theme", a.Theme, "editorial", "cobalt", "tillflow", "wallstreet", "minimal", "obsidian"); err != nil {
+		if err := tool.OneOf("theme", a.Theme, "editorial", "cobalt", "wallstreet", "minimal", "obsidian"); err != nil {
 			return err
 		}
 	}
@@ -565,7 +565,7 @@ func scaffoldExcelTemplate(path string, bk brand.BrandKit) error {
 
 	bodyFont := bk.EffectiveFont("body", true)
 	monoFont := bk.EffectiveFont("mono", true)
-	curSym := "GH₵"
+	curSym := "$"
 	if bk.Voice != nil && bk.Voice.CurrencySymbol != "" {
 		curSym = bk.Voice.CurrencySymbol
 	}

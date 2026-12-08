@@ -213,11 +213,10 @@ type BrandKit struct {
 func Preset(name string) BrandKit {
 	var bk BrandKit
 	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "cobalt", "tillflow":
+	case "cobalt":
 		bk = BrandKit{
-			Name:     "TillFlow",
-			Monogram: "TF",
-			Footer:   "TILLFLOW  ·  COMPLETE CONTROL FOR GHANAIAN RETAIL  ·  A TISH GROUP PRODUCT",
+			Name:     "Cobalt Editorial",
+			Monogram: "CE",
 			Palette: Palette{
 				Ground: "#FFFFFF", Surface: "#F3F7FD", SurfaceAlt: "#E6EEFC",
 				DarkGround: "#09153D", Ink: "#0F172A", InkMuted: "#475569",
@@ -424,7 +423,7 @@ func PresetRawFallback() Palette {
 
 func deriveMonogram(name string) string {
 	var runes []rune
-	// Handle CamelCase like "TillFlow" -> "TF".
+	// Handle CamelCase like "NorthStar" -> "NS".
 	for i, r := range name {
 		if i == 0 && ((r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z')) {
 			runes = append(runes, r)
@@ -678,7 +677,7 @@ func Resolve(brandPath, theme string) (BrandKit, error) {
 }
 
 // RenderMonogramPNG synthesizes a crisp, anti-aliased vector-quality rounded
-// monogram badge PNG (e.g. TillFlow's "TF" mark) so discovered web brands and
+// monogram badge PNG (e.g. a 2-letter brand mark) so discovered web brands and
 // scaffolded templates have a genuine high-DPI brand mark ready to embed.
 func RenderMonogramPNG(bk BrandKit, sizePx int, onDark bool) ([]byte, error) {
 	bk.Normalize()

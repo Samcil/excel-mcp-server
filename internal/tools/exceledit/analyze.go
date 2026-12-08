@@ -34,7 +34,7 @@ type analyzeArgs struct {
 	Inputs      []string  `json:"inputs,omitempty" jsonschema:"For tornado: list of input cells or defined names to shock (if omitted, auto-discovers numeric inputs)"`
 	ShockPct    float64   `json:"shockPct,omitempty" jsonschema:"For tornado: relative shock size, e.g. 0.10 for ±10% (default: 0.10)"`
 	WriteSheet  string    `json:"writeSheet,omitempty" jsonschema:"For sensitivity or tornado: optional sheet name to create/replace with a styled analysis table, heatmap/data-bars and chart"`
-	Theme       string    `json:"theme,omitempty" jsonschema:"Visual theme for writeSheet when brandPath is omitted (editorial, cobalt, tillflow, wallstreet, minimal, obsidian)"`
+	Theme       string    `json:"theme,omitempty" jsonschema:"Visual theme for writeSheet when brandPath is omitted (editorial, cobalt, wallstreet, minimal, obsidian)"`
 	BrandPath   string    `json:"brandPath,omitempty" jsonschema:"Optional path to a brand.json kit or company .css/.pptx/.docx/.xlsx/.zip file to style writeSheet"`
 	tool.Format
 }
